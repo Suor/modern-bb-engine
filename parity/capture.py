@@ -28,6 +28,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -91,6 +92,16 @@ def with_log_windows(lines: list[str], out_dir: Path) -> list[str]:
     return out
 
 
+def zip_mod(name: str, files: Path, out_dir: Path) -> Path:
+    """A probe's files as the mod archive `name`, as the original mounts a mod's zip."""
+    out = out_dir / "mods" / f"{name}.zip"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in sorted(p for p in files.rglob("*") if p.is_file()):
+            z.write(f, f.relative_to(files).as_posix())
+    return out
+
+
 def run_with_bb_test(probes: list, out_dir: Path) -> dict[str, list[str]]:
     """Run the probes in the original through bb-test; each probe's lines by name. The
     probes are copied under their names (with a UI part's .js beside), so bb-test names,
@@ -104,6 +115,9 @@ def run_with_bb_test(probes: list, out_dir: Path) -> dict[str, list[str]]:
             shutil.copyfile(p.js, dest.with_suffix(".js"))
     runs = out_dir / "runs"
     cmd = [find_bb_test(), "run", str(tests), "--engine", "original", "--out", str(runs)]
+    for p in probes:
+        if p.files:
+            cmd += ["--mod", str(zip_mod(p.mod_name(), p.files, out_dir))]
     result = subprocess.run(cmd, capture_output=True, text=True)
     (out_dir / "runner.txt").write_text(result.stdout + result.stderr)
     # 1: some test failed (a probe without typed values fails bb-test's check, which
@@ -129,8 +143,11 @@ def game_log(out_dir: Path) -> Path:
     return logs[0] if logs else out_dir / "log.html"
 
 
-def run_group(mode: str, seed: str | None, source: str, out_dir: Path, js: Path | None = None) -> list[str]:
-    """Run one launch in the original through BB_PROBE_RUNNER; returns the PROBE log lines in order."""
+def run_group(mode: str, seed: str | None, source: str, out_dir: Path, js: Path | None = None,
+              mods: dict[str, Path] | None = None) -> list[str]:
+    """Run one launch in the original through BB_PROBE_RUNNER; returns the PROBE log lines in
+    order. `mods` (archive name: dir) are mounted as mods of those names (the runner's
+    `--mod NAME=DIR`)."""
     with tempfile.NamedTemporaryFile("w", suffix=".nut", delete=False) as f:
         f.write(source)
         probe_file = f.name
@@ -139,6 +156,8 @@ def run_group(mode: str, seed: str | None, source: str, out_dir: Path, js: Path 
         cmd += ["--seed", seed]
     if js is not None:
         cmd += ["--js", str(js)]
+    for name, files in (mods or {}).items():
+        cmd += ["--mod", f"{name}={files}"]
     try:
         result = subprocess.run(cmd, capture_output=True, text=True)
     finally:
@@ -209,7 +228,8 @@ def main():
         out_dir = Path(tempfile.mkdtemp(prefix=f"parity-{mode}-"))
         print(f"== {mode} (seed={seed}): {len(probes)} probes -> {out_dir}", flush=True)
         source = probes[0].body if js is not None else combined_source(probes)
-        sections = split_sections(run_group(mode, seed, source, out_dir, js))
+        mods = {p.mod_name(): p.files for p in probes if p.files}
+        sections = split_sections(run_group(mode, seed, source, out_dir, js, mods))
         for p in probes:
             if wanted and p.name not in wanted:
                 continue

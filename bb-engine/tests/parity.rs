@@ -21,14 +21,14 @@
 //! DLC: the campaign goldens were captured with every DLC, and each changes a new
 //! campaign (Fangshire's helmet in the starting stash shifts every later draw).
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use bb_engine::{harness, tactical_player};
 use bb_test_core::group;
 use bb_test_core::log_html::Row;
 use bb_test_core::output::RunOutput;
-use bb_test_core::test_file::{self, Mode};
+use bb_test_core::test_file::{self, Mode, TestFile};
 use squirrel_bb::html_log;
 
 #[path = "support/parity.rs"]
@@ -37,9 +37,17 @@ mod common;
 use common::{Parity, parity_dir};
 
 /// Runs one group's script (bb-test's `Group::source`, as the original's runs build it)
-/// in our engine; the rows logged, as `log.html` would have them.
-fn run_group(mode: &Mode, source: &str) -> Vec<Row> {
-	let mut engine = harness::open_install(Path::new(harness::STEAM_DATA_DIR)).expect("open install");
+/// in our engine, each probe's own files (the dir beside it, named as it) mounted as the
+/// mod `parity_<group>_<name>`, as `capture.py` mounts them; the rows logged, as
+/// `log.html` would have them.
+fn run_group(mode: &Mode, source: &str, probes: &[&TestFile]) -> Vec<Row> {
+	let data = Path::new(harness::STEAM_DATA_DIR);
+	let mut archives = harness::data_archives(data).expect("the install's archives");
+	archives.extend(probes.iter().filter_map(|p| {
+		let files = p.path.with_extension("");
+		files.is_dir().then(|| zip_mod(&format!("parity_{}", p.name.replace('/', "_")), &files))
+	}));
+	let mut engine = harness::open_mounted(data, archives, |_| {}).expect("open install");
 	// As the original: a script error is reported and the game goes on.
 	engine.set_script_errors(squirrel_bb::ScriptErrors::GoOn);
 	// The rows come through the tap; the terminal stays quiet.
@@ -92,6 +100,31 @@ fn run_group(mode: &Mode, source: &str) -> Vec<Row> {
 	std::mem::take(&mut *rows.lock().unwrap())
 }
 
+/// A probe's files as the mod archive `name`, as the original mounts a mod's zip.
+fn zip_mod(name: &str, files: &Path) -> PathBuf {
+	let dir = std::env::temp_dir().join(format!("parity-mods-{}", std::process::id()));
+	std::fs::create_dir_all(&dir).unwrap();
+	let out = dir.join(format!("{name}.zip"));
+	let mut zip = zip::ZipWriter::new(std::fs::File::create(&out).unwrap());
+	let mut paths = Vec::new();
+	collect_all(files, &mut paths);
+	paths.sort();
+	for path in paths {
+		let inner = path.strip_prefix(files).unwrap().to_string_lossy().replace('\\', "/");
+		zip.start_file(inner, zip::write::SimpleFileOptions::default()).unwrap();
+		std::io::Write::write_all(&mut zip, &std::fs::read(&path).unwrap()).unwrap();
+	}
+	zip.finish().unwrap();
+	out
+}
+
+fn collect_all(dir: &Path, out: &mut Vec<PathBuf>) {
+	for entry in std::fs::read_dir(dir).unwrap().flatten() {
+		let path = entry.path();
+		if path.is_dir() { collect_all(&path, out) } else { out.push(path) }
+	}
+}
+
 #[test]
 fn probes_match_the_original() {
 	if !Path::new(harness::STEAM_DATA_DIR).exists() {
@@ -109,7 +142,7 @@ fn probes_match_the_original() {
 			skipped.extend(group.tests.iter().map(|probe| probe.name.clone()));
 			continue;
 		}
-		let output = RunOutput::read(&run_group(&group.mode, &group.source()), &[]);
+		let output = RunOutput::read(&run_group(&group.mode, &group.source(), &group.tests), &[]);
 		if let Some(dump) = std::env::var_os("PARITY_DUMP") {
 			for section in output.sections.iter().filter(|s| !s.name.is_empty()) {
 				let path = Path::new(&dump).join(format!("{}.txt", section.name));
