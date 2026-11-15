@@ -16,9 +16,8 @@ use crate::state::{SharedState, State};
 
 /// Load, compile and run the script at `path` exactly once.
 ///
-/// The path is marked loaded (and pushed as the current load path) *before* the
-/// script runs, so a class script's top-level `inherit` sees its own path and a
-/// circular include cannot loop. No state borrow is held while the script runs,
+/// The path is marked loaded *before* the script runs, so a circular include
+/// cannot loop. No state borrow is held while the script runs,
 /// since it re-enters the module system.
 pub(crate) fn include<S: ScriptSource>(
 	vm: &SQVM,
@@ -146,7 +145,7 @@ pub(crate) fn include<S: ScriptSource>(
 		Err((_, e)) => return Err(ScriptError::Runtime(e)),
 		Ok(()) => {}
 	}
-	// A base class is stamped as soon as its script has run (see `adopt_base`).
+	// Its class is stamped as soon as its script has run (see `adopt_base`).
 	adopt_base(vm, state, &norm);
 	Ok(())
 }
@@ -187,7 +186,6 @@ impl<S: ScriptSource> crate::memory_report::ReportMemory for ModuleSystem<S> {
 		report.add("module system", "class prototypes", st.prototypes.len(), map_bytes(&st.prototypes) + keys(&st.prototypes));
 		report.add("module system", "script scopes", st.scopes.len(), map_bytes(&st.scopes) + keys(&st.scopes));
 		report.add("module system", "scripts included", st.included.len(), set_bytes(&st.included));
-		report.add("module system", "class parents", st.parents.len(), map_bytes(&st.parents));
 		report.add("module system", "class name hashes", st.by_hash.len(), map_bytes(&st.by_hash));
 		report.add("module system", "instance counts", st.instance_counts.len(), map_bytes(&st.instance_counts));
 		report.add("module system", "scripts' loaders (transpilers)", st.transpilers.loads_recorded(), st.transpilers.loads_bytes());
@@ -368,7 +366,6 @@ impl<S: ScriptSource> ModuleSystem<S> {
 	pub fn clear(&self) {
 		let mut st = self.state.borrow_mut();
 		st.prototypes.clear();
-		st.parents.clear();
 		st.by_hash.clear();
 		st.included.clear();
 		st.failed.clear();
