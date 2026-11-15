@@ -47,7 +47,8 @@ fn run_group(mode: &Mode, source: &str, probes: &[&TestFile]) -> Vec<Row> {
 		let files = p.path.with_extension("");
 		files.is_dir().then(|| zip_mod(&format!("parity_{}", p.name.replace('/', "_")), &files))
 	}));
-	let mut engine = harness::open_mounted(data, archives, |_| {}).expect("open install");
+	// Moves paced over virtual time, as the original's.
+	let mut engine = harness::open_mounted(data, archives, |c| c.battle_motion = squirrel_bb::BattleMotion::Timed).expect("open install");
 	// As the original: a script error is reported and the game goes on.
 	engine.set_script_errors(squirrel_bb::ScriptErrors::GoOn);
 	// The rows come through the tap; the terminal stays quiet.
