@@ -71,6 +71,8 @@ pub(crate) fn new_or_null(vm: &SQVM, path: &str, result: Result<SqStrongRef, Scr
 			]);
 			Ok(None)
 		}
+		// Its failure was logged when it loaded (probed 2026-11-15).
+		Err(ScriptError::Failed(_)) => Ok(None),
 		Err(e) => Err(e),
 	}
 }
