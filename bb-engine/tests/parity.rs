@@ -40,6 +40,8 @@ use common::{Parity, parity_dir};
 /// in our engine; the rows logged, as `log.html` would have them.
 fn run_group(mode: &Mode, source: &str) -> Vec<Row> {
 	let mut engine = harness::open_install(Path::new(harness::STEAM_DATA_DIR)).expect("open install");
+	// As the original: a script error is reported and the game goes on.
+	engine.set_script_errors(squirrel_bb::ScriptErrors::GoOn);
 	// The rows come through the tap; the terminal stays quiet.
 	engine.set_log_handler(|_, _| {});
 	// Every row log.html would get (the original's runner reads the same rows).
