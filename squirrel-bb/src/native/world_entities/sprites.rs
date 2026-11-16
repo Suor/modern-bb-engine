@@ -14,7 +14,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use squirrel::{SQVM, SqStrongRef, SqTable};
+use squirrel::{SQVM, SqStrongRef};
 use crate::native::vec::Position;
 
 use super::{EntityMachine, SpriteData};
@@ -82,8 +82,7 @@ pub(super) fn entity_methods(m: &Machine, vm: &mut SQVM) -> Vec<(&'static str, S
 		vm.make_closure(move |vm: &SQVM, name: &str| -> Result<Option<SqStrongRef>, String> {
 			let mut offset = (0.0, 0.0);
 			with_sprite(&m, vm, &name, |s| offset = s.offset);
-			let create_vec = SqTable::root(vm)
-				.get::<SqStrongRef>("createVec")
+			let create_vec = crate::native::booted::native(vm, "createVec")
 				.ok_or("getSpriteOffset: createVec missing")?;
 			create_vec.call_ret::<SqStrongRef, _>(vm, offset)
 		})

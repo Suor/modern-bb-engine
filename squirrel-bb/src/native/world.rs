@@ -41,8 +41,8 @@ pub(super) fn cloud_settings(vm: &SQVM, table: &SqTable) -> CloudSettings {
 /// The centres of the map's first and last tiles (`World.getMapSize()`), or `None`
 /// without a map.
 fn map_span(vm: &SQVM) -> Result<Option<MapSpan>, String> {
-	let world = SqTable::root(vm).get::<SqStrongRef>("World").ok_or("World missing")?;
-	let size = world.call_method_ret::<SqStrongRef, _>(vm, "getMapSize", ())?;
+	let get_map_size = super::booted::native(vm, "World.getMapSize").ok_or("World.getMapSize missing")?;
+	let size = get_map_size.call_ret::<SqStrongRef, _>(vm, ())?;
 	let dim = |axis: &str| size.as_ref().and_then(|s| s.get_member::<Number>(vm, axis)).map_or(0, |n| n.0 as i64);
 	let (w, h) = (dim("X"), dim("Y"));
 	if w <= 0 || h <= 0 {
@@ -171,8 +171,7 @@ pub(crate) fn install(
 	// World.move(from, to, max): `from` moved toward `to` by at most `max` pixels.
 	let step = vm.make_closure(|vm: &SQVM, from: Position, to: Position, max: Number| -> Option<SqStrongRef> {
 		let (x, y) = super::world_layout::step_toward((from.0, from.1), (to.0, to.1), max.0);
-		SqTable::root(vm)
-			.get::<SqStrongRef>("createVec")
+		crate::native::booted::native(vm, "createVec")
 			.and_then(|create| create.call_ret::<SqStrongRef, _>(vm, (x as f64, y as f64)).ok().flatten())
 	});
 	let mut world = SqTable::new(vm);
