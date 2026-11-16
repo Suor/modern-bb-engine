@@ -70,7 +70,7 @@ impl FileSource for GameFiles {
 	fn identity(&self, path: &str) -> Option<String> {
 		let archive = self.holder(path)?.lock().unwrap();
 		let (crc32, size) = archive.entry_meta(path)?;
-		Some(format!("{}|{crc32:08x}|{size}", archive.path().display()))
+		Some(format!("{}|{crc32:08x}|{size}", archive.real_path().display()))
 	}
 }
 

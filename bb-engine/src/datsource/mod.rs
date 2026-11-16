@@ -153,7 +153,7 @@ impl DatScriptSource {
 		if let (Some(cache), Some(context)) = (&self.cache, context)
 			&& let Some((crc32, size)) = archive.entry_meta(nut)
 		{
-			let archive_path = archive.path().to_path_buf();
+			let archive_path = archive.real_path().to_path_buf();
 			let key = CacheKey {
 				kind: "nut",
 				archive: &archive_path,
@@ -179,7 +179,7 @@ impl DatScriptSource {
 		let (Some(cache), Some((crc32, size))) = (&self.cache, archive.entry_meta(cnut)) else {
 			return transcode(archive).map(LoadedScript::Bytecode);
 		};
-		let archive_path = archive.path().to_path_buf();
+		let archive_path = archive.real_path().to_path_buf();
 		let key = CacheKey {
 			kind: "cnut",
 			archive: &archive_path,
@@ -239,7 +239,7 @@ impl ScriptSource for DatScriptSource {
 		let Some((crc32, size)) = archive.entry_meta(&nut) else {
 			return;
 		};
-		let archive_path = archive.path().to_path_buf();
+		let archive_path = archive.real_path().to_path_buf();
 		let key = CacheKey {
 			kind: "nut",
 			archive: &archive_path,
