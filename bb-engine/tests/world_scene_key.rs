@@ -147,7 +147,7 @@ fn a_frame_with_the_last_key_shows_the_last_scene() {
 		check.frame(&engine, &format!("running at 4x, frame {i}"));
 		if i % 60 == 0 {
 			engine
-				.run_script("if (::World.State.isPaused()) { ::World.State.setAutoPause(false); ::World.State.setPause(false); } ::World.setSpeedMult(4.0);", "run")
+				.run_script("if (::World.State.isPaused()) { ::World.State.setAutoPause(false); ::World.State.setPause(false); }\n::World.setSpeedMult(4.0);", "run")
 				.expect("run");
 		}
 	}

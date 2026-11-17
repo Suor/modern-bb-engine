@@ -197,7 +197,7 @@ fn inserting_keeps_jumps_on_their_instructions() {
 #[test]
 fn removing_an_instruction_hands_its_jumps_on() {
 	// `if (x) n = 1; n = n + 10` with the `n = 1` removed: the jump past it lands on what follows.
-	let source = "local x = false; local n = 5; if (x) { n = 1; } n = n + 10; return n;";
+	let source = "local x = false; local n = 5; if (x) { n = 1; }\nn = n + 10; return n;";
 	let out = run_edited(source, |code| {
 		let i = (0..code.len()).find(|&i| code.get(i).unwrap().op == Op::LoadInt && code.get(i).unwrap().arg1 == 1).unwrap();
 		code.remove(i).unwrap();

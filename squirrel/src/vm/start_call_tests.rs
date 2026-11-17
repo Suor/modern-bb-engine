@@ -18,7 +18,8 @@ fn default_parameters_past_the_end_of_the_stack() {
 	let params: Vec<String> = (0..200).map(|n| format!("p{n} = {n}")).collect();
 	let source = format!(
 		"function f(a, {}) {{ return a + p0 + p199; }}
-		function r(n) {{ if (n == 0) {{ local x = f(1); return x; }} local y = r(n - 1); return y; }}
+		function r(n) {{ if (n == 0) {{ local x = f(1); return x; }}
+		local y = r(n - 1); return y; }}
 		::out <- r(100);",
 		params.join(", ")
 	);
@@ -34,7 +35,8 @@ fn varargs_past_the_end_of_the_stack() {
 	let locals: Vec<String> = (0..200).map(|n| format!("local l{n} = {n};")).collect();
 	let source = format!(
 		"function f(a, ...) {{ {} return a + vargv.len() + l199; }}
-		function r(n) {{ if (n == 0) {{ local x = f(1, 2, 3); return x; }} local y = r(n - 1); return y; }}
+		function r(n) {{ if (n == 0) {{ local x = f(1, 2, 3); return x; }}
+		local y = r(n - 1); return y; }}
 		::out <- r(100);",
 		locals.join(" ")
 	);

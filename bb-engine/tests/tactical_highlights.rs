@@ -131,7 +131,7 @@ fn the_battle_highlights_what_the_player_is_about_to_do() {
 	engine
 		.run_script(
 			"local e = ::Tactical.TurnSequenceBar.getActiveEntity(); \
-			 local sk = null; foreach (s in e.getSkills().queryActives()) if (s.isAttack() && s.isTargeted()) { sk = s; break; } \
+			 local sk = null; foreach (s in e.getSkills().queryActives()) if (s.isAttack() && s.isTargeted()) { sk = s; break; }\n \
 			 ::__range <- sk.getMaxRange(); \
 			 ::Tactical.getHighlighter().clear(); ::Tactical.getHighlighter().highlightRangeOfSkill(sk, e);",
 			"range",

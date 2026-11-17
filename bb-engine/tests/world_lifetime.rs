@@ -48,7 +48,7 @@ fn days_of_play_dont_grow_the_world() {
 		if frames % 60 == 0 {
 			// Keep the world running through menus and pauses, as a player would.
 			engine
-				.run_script("if (::World.State.isPaused()) { ::World.State.setAutoPause(false); ::World.State.setPause(false); } ::World.setSpeedMult(4.0);", "run")
+				.run_script("if (::World.State.isPaused()) { ::World.State.setAutoPause(false); ::World.State.setPause(false); }\n::World.setSpeedMult(4.0);", "run")
 				.expect("run");
 		}
 		let d = day(&engine);

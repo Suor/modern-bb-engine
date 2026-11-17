@@ -124,7 +124,7 @@ fn a_prep_without_its_call_has_no_call() {
 
 #[test]
 fn a_call_from_its_prep_is_loaded_by_it() {
-	let mut code = function_code("function f(_x) { if (_x) { ::print(0); } this.m(1); }");
+	let mut code = function_code("function f(_x) { if (_x) { ::print(0); }\n this.m(1); }");
 	let prep = all(&code, Op::PrepCallK).into_iter().find(|&p| code.call(p).unwrap().name.as_deref() == Some("m")).unwrap();
 	// A jump past the prep: from the Call, the function could come from another path.
 	code.retarget(prep, prep + 1).unwrap();

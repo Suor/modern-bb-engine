@@ -40,7 +40,7 @@ fn towns_are_unlit_by_day_and_lit_at_night() {
 		harness::run_frame(&engine, 1000.0 / 60.0).unwrap();
 		frames += 1;
 		if frames % 60 == 0 {
-			engine.run_script("if (::World.State.isPaused()) { ::World.State.setAutoPause(false); ::World.State.setPause(false); } ::World.setSpeedMult(4.0);", "keep running").expect("run");
+			engine.run_script("if (::World.State.isPaused()) { ::World.State.setAutoPause(false); ::World.State.setPause(false); }\n::World.setSpeedMult(4.0);", "keep running").expect("run");
 		}
 		assert!(frames < 20_000, "night never fell");
 	}

@@ -48,7 +48,7 @@ fn a_head_lands_next_door_and_clears_with_its_tile() {
 		 ::__layer <- ::Const.BloodPoolDecals[::Const.BloodType.Red][1]; \
 		 ::Tactical.spawnHeadEffect(t, [::__layer], ::createVec(0, 0), 0.0, \"bust_head_dead_bloodpool\"); \
 		 ::__marked <- -1; ::__count <- 0; \
-		 for (local d = 0; d < 6; d++) if (t.hasNextTile(d)) { local n = t.getNextTile(d); if (n.Properties.has(\"IsHeadSpawned\")) { ::__marked = n.ID; ::__markedTile <- n; ::__count++; } } \
+		 for (local d = 0; d < 6; d++) if (t.hasNextTile(d)) { local n = t.getNextTile(d); if (n.Properties.has(\"IsHeadSpawned\")) { ::__marked = n.ID; ::__markedTile <- n; ::__count++; } }\n \
 		 if (t.Properties.has(\"IsHeadSpawned\")) ::__count += 100;",
 	);
 	let (from, marked) = (int(&engine, "__from"), int(&engine, "__marked"));
