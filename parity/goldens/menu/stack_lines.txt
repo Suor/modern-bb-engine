@@ -1,5 +1,15 @@
-# captured 2026-11-15 from Battle Brothers 1.5.2.3 (vanilla + zzz_bbtales_runner.zip, parity_menu_script_load_errors.zip)
+# captured 2026-11-17 from Battle Brothers 1.5.2.3 (vanilla + zzz_bbtales_runner.zip, parity_menu_script_load_errors.zip)
 PROBE event.setScreen calling start = string setScreen scripts/events/event.nut:160
 PROBE a probe's function, call 0 = string caller parity:+11
 PROBE a probe's function, call 1 = string caller parity:+13
 PROBE a probe's function, call 2 = string caller parity:+16
+PROBE frames 0 = string lambda unknown:4
+PROBE frames 1 = string fn unknown:6 unknown:7
+PROBE frames 2 = string named unknown:8 unknown:10
+PROBE frames 3 = string lambda again unknown:11
+PROBE frames 4 = string after a comment unknown:15
+PROBE frames 5 = string after a blank line unknown:15
+PROBE frames 6 = string in an array unknown:16
+PROBE frames 7 = string in an if unknown:18
+PROBE frames 8 = string multiline lambda unknown:20
+PROBE frames 9 = string vargs unknown:24

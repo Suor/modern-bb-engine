@@ -112,6 +112,8 @@ impl<S: ScriptSource + 'static> Engine<S> {
 	pub fn with_config(source: S, config: &NativeConfig) -> Self {
 		crate::native::stubs::reset();
 		let mut vm = SQVM::new(1 << 16);
+		// The original compiles a `.nut` with debug info: its `_OP_LINE`s decide which line a caller frame shows.
+		vm.enable_debug_info(true);
 		let natives = config.install(&mut vm);
 
 		let modules = ModuleSystem::new(source);

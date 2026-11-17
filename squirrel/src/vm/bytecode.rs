@@ -101,6 +101,11 @@ impl SQVM {
 		unsafe { squirrel_sys::sq_getdebuginfo(self.as_ptr()) != 0 }
 	}
 
+	/// Make the compiler emit debug info (`sq_enabledebuginfo`): an `_OP_LINE` per line.
+	pub fn enable_debug_info(&self, enable: bool) {
+		unsafe { squirrel_sys::sq_enabledebuginfo(self.as_ptr(), enable.into()) }
+	}
+
 	/// Load a serialized closure (as produced by `sq_writeclosure`, in this VM's
 	/// format) from `bytes`, returning it as an owned reference. Run it with
 	/// [`SqStrongRef::call`] (which binds `this` to the root table).
