@@ -158,6 +158,13 @@ pub fn equip_bag_item(engine: &GameEngine, slot: i64) -> Result<bool, String> {
 /// Retreat: the top bar's Flee button, then Retreat in the dialog it opens.
 pub fn retreat(engine: &GameEngine) -> Result<(), String> {
 	engine.run_script("::Tactical.State.topbar_options_onFleeButtonClicked();", "player")?;
+	// The menu stack ignores the dialog's answer while the dialog animates in, as a click would be.
+	for _ in 0..600 {
+		if eval_i64(engine, "::Tactical.State.m.TacticalDialogScreen.isAnimating() ? 1 : 0")? != Some(1) {
+			break;
+		}
+		crate::harness::run_frame(engine, 1000.0 / 60.0)?;
+	}
 	engine.run_script("::Tactical.State.tactical_flee_screen_onFleePressed();", "player")
 }
 
