@@ -25,6 +25,8 @@ fn math_min_max_and_float_variants() {
 			// a non-number reads as the original reads it: the first as the second, the second large
 			assert(Math.min(9, null) == 9 && Math.min(null, 9) == 9 && Math.max(null, -5) == -5);
 			assert(Math.max(9, "3") > 1000000);
+			// a float out of i32 range truncates to i32::MIN, as cvttss2si does
+			assert(Math.max(1e10, 9) == 9 && Math.min(-3e9, 0) == -2147483648 && Math.abs(1e10) == -2147483648);
 			// float variants keep floats
 			assert(Math.maxf(1.5, 2.25) == 2.25);
 			assert(Math.minf(1.5, 2.25) == 1.5);
