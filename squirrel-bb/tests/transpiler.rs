@@ -182,7 +182,8 @@ fn list_functions_reads_the_script_without_running_it() {
 		.expect("lists");
 	assert_eq!(string(&engine, r#"::paths.reduce(@(a, b) a + "," + b)"#), "getChance,getName,twice,twice.#0");
 	assert_eq!(string(&engine, "::list[3].name == null ? \"anonymous\" : \"named\""), "anonymous");
-	assert_eq!(float(&engine, "::list[2].line.tofloat()"), 6.0);
+	// Its body's first line: in debug info a line of only `{` gives way to the next, as in the original's .cnut.
+	assert_eq!(float(&engine, "::list[2].line.tofloat()"), 7.0);
 	assert_eq!(string(&engine, r#"::list[0].params[0]"#), "this");
 	engine.run_script("::defined <- (\"skill\" in ::getroottable()) ? \"ran\" : \"not run\";", "check").unwrap();
 	assert_eq!(SqTable::root(engine.vm()).get::<String>("defined").as_deref(), Some("not run"));

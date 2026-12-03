@@ -25,6 +25,17 @@ pub(crate) struct CodeObject {
 	function: String,
 }
 
+/// Where code inserted before instruction `i` goes: in front of the `Line`s right before it,
+/// which start its statement, so a jump to the statement skips the new code as it would
+/// without debug info.
+fn statement_start(code: &Code, i: usize) -> usize {
+	let mut at = i;
+	while at > 0 && code.get(at - 1).is_some_and(|instr| instr.op == Op::Line) {
+		at -= 1;
+	}
+	at
+}
+
 /// The payload of a matcher (`_code.matcher()`): a position in the code.
 ///
 /// It holds instructions, not their numbers: the transpiler can insert and remove
@@ -273,6 +284,7 @@ pub(crate) fn build_classes(vm: &mut SQVM) -> Classes {
 			with(&c.edit, &c.label(), |e| {
 				let at = usize::try_from(i).ok().filter(|&i| i <= e.code.len()).ok_or_else(|| e.no_instruction(i))?;
 				let new = e.instrs_from_array(vm, &instrs, at)?;
+				let at = statement_start(&e.code, at);
 				e.code.insert_before(at, new).map_err(|err| err.0)?;
 				Ok(at as i64)
 			})
@@ -534,9 +546,13 @@ fn build_matcher(vm: &mut SQVM) -> SqClass<Matcher> {
 			with(&m.edit, &m.label.clone(), |e| {
 				let new = e.instrs_from_array(vm, &instrs, i)?;
 				let n = new.len();
-				e.code.insert_before(i, new).map_err(|err| err.0)?;
+				let at = statement_start(&e.code, i);
+				e.code.insert_before(at, new).map_err(|err| err.0)?;
 				if take_jumps.unwrap_or(false) && n > 0 {
-					e.code.retarget(i + n, i).map_err(|err| err.0)?;
+					e.code.retarget(at + n, at).map_err(|err| err.0)?;
+					if at < i {
+						e.code.retarget(i + n, at).map_err(|err| err.0)?;
+					}
 				}
 				Ok(())
 			})?;
