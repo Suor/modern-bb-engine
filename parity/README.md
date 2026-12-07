@@ -36,8 +36,9 @@ probes run either way.
 Capturing runs the original game through bb-test (the `bb-test` submodule:
 `cargo build --release` there, then point `BB_TEST` at `target/release/bb-test`, or put
 it on PATH), which takes turns with the game, runs it hidden and muted, and puts the
-player's install back after each launch. Setting `BB_PROBE_RUNNER` to an earlier probe
-runner (not part of this repository) uses that instead. A runner that writes `mods.txt`
+player's install back after each launch; it needs gamescope installed. Without it, set
+`BB_PROBE_RUNNER` to another probe runner (not part of this repository), such as bbtales'
+`parity_runner.py`. A runner that writes `mods.txt`
 in its `--out` dir (an archive a line) has the goldens' header name those mods beside
 vanilla; otherwise it says Modern Hooks. The parity test builds each
 group's script with bb-test's own code (`bb_test_core`), so both engines run the same
