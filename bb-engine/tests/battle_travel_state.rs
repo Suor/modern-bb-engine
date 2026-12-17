@@ -274,3 +274,42 @@ fn a_unit_taken_off_the_map_mid_flight_lands() {
 	assert_eq!(flying(&engine), Some(false), "back on a tile, not in the air");
 	assert!(is(&engine, "::__mover.getTile().ID == ::__from.ID && ::__mover.getPos().X == ::__from.Pos.X && ::__mover.getPos().Y == ::__from.Pos.Y"), "on the tile he was put on");
 }
+
+/// Two foes next to the acting brother (`::__mover`) whose free attacks kill him and
+/// answer false, as a skill whose `onUse` doesn't count its kill does; how many were
+/// asked in `::__asked`. A third empty neighbour's square, to walk to.
+const FREE_KILLERS: &str = r#"(function() {
+	::__mover <- ::Tactical.TurnSequenceBar.getActiveEntity();
+	::__asked <- 0;
+	local my = ::__mover.getTile(), free = [];
+	for (local d = 0; d < 6; d++)
+		if (my.hasNextTile(d) && my.getNextTile(d).IsEmpty && my.getNextTile(d).Level == my.Level) free.push(my.getNextTile(d));
+	if (free.len() < 3) return "";
+	local bandits = ::World.FactionManager.getFactionOfType(::Const.FactionType.Bandits).getID();
+	for (local i = 0; i < 2; i++)
+	{
+		local foe = ::Tactical.spawnEntity("scripts/entity/tactical/enemies/bandit_thug", free[i].Coords.X, free[i].Coords.Y);
+		foe.setFaction(bandits);
+		foe.assignRandomEquipment();
+		foe.getSkills().getAttackOfOpportunity().onUse <- function( _user, _tile ) { ::__asked++; _tile.getEntity().kill(); return false; };
+	}
+	::__dest <- free[2];
+	return free[2].SquareCoords.X + " " + free[2].SquareCoords.Y;
+})()"#;
+
+/// A free attack that kills the mover yet answers false ends his move: no other foe is
+/// asked about the dead one, nothing is left travelling, the battle goes on. Such a move
+/// once stayed under way for good, and the battle with it.
+#[test]
+fn a_mover_killed_by_a_free_attack_answering_false_goes_nowhere() {
+	let Some(engine) = battle() else { return };
+	let dest = player::eval_string(&engine, FREE_KILLERS).unwrap().unwrap();
+	let dest: Vec<i64> = dest.split(' ').map(|x| x.parse().expect("three empty tiles around the brother")).collect();
+	player::move_to(&engine, dest[0], dest[1]).unwrap();
+	until(&engine, 120, "killed", "!::__mover.isAlive()");
+	frames(&engine, 1);
+	assert!(!is(&engine, TRAVELLING), "his move ended with him");
+	assert_eq!(player::eval_i64(&engine, "::__asked").unwrap(), Some(1), "one free attack");
+	assert!(is(&engine, "::__dest.IsEmpty"), "his destination stays empty");
+	assert!(a_brothers_turn(&engine), "the next brother's turn");
+}
