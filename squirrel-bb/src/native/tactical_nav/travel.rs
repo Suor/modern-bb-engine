@@ -8,6 +8,8 @@
 //! - the first step can't be paid: no move;
 //! - leaving the start, a neighbour gets a free attack (`onAttackOfOpportunity`): no
 //!   move;
+//! - the mover is killed on the way (a free attack that kills yet answers false): no
+//!   move, and no more of his hooks run (ours: the original crashes);
 //! - leaving a later empty tile, a neighbour would attack (`onMovementInZoneOfControl`):
 //!   stop there;
 //! - a step can't be paid: stop before it (passing an ally, give that step back with
@@ -93,11 +95,13 @@ fn neighbours_in_zone(g: &Grid, id: usize, mover: i64) -> Vec<SqStrongRef> {
 		.collect()
 }
 
-/// Ask the neighbours `method(mover, on_enter)` in turn; the first `true` answers.
+/// Ask the neighbours `method(mover, on_enter)` in turn; the first `true` answers, and so
+/// does one that killed the mover whatever it said: no other is asked about a dead one.
 fn any_neighbour(vm: &SQVM, g: &Grid, id: usize, mover: &SqStrongRef, on_enter: bool, method: &str) -> Result<bool, String> {
 	for e in neighbours_in_zone(g, id, mover.identity()) {
 		match e.call_method_ret::<bool, _>(vm, method, (mover.clone(), on_enter)) {
 			Ok(Some(true)) => return Ok(true),
+			Ok(_) if !is_alive(vm, mover) => return Ok(true),
 			Ok(_) => {}
 			// A neighbour without the hook (a map object) doesn't take part.
 			Err(e) if e.starts_with("no method") => {}
@@ -214,6 +218,11 @@ pub(super) fn travel(nav: &Rc<RefCell<NavState>>, vm: &SQVM, entity: &Actor) -> 
 		if !occupied(t) {
 			last_empty = t;
 		}
+	}
+	// A mover killed on the way goes nowhere.
+	if !is_alive(vm, &mover) {
+		nav.borrow_mut().path.clear();
+		return Ok(false);
 	}
 	// A move that would end on units' tiles (a step past allies can't be paid, or a
 	// script cut the path back to end on one): the mover can't stay on any, so each
