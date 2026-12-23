@@ -9,11 +9,13 @@ pub(super) struct Body {
 	pub mime: &'static str,
 	pub data: Vec<u8>,
 	pub offset: usize,
+	/// The `Content-Range` of an answer to a `Range` request.
+	pub range: Option<String>,
 }
 
 impl Body {
 	pub fn new(mime: &'static str, data: Vec<u8>) -> Body {
-		Body { mime, data, offset: 0 }
+		Body { mime, data, offset: 0, range: None }
 	}
 }
 

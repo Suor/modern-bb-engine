@@ -17,6 +17,7 @@
 //!   placeholder.
 //! - A PNG asked for with `?bb-upside-down` comes upside down ([`upside_down`]): the
 //!   picture of a background Coherent tiles (`tiles.js`).
+//! - A `Range` gets its part of a file (206), e.g. the tail of a growing log.
 //! - Fonts on macOS come as their [`whole_pixel`] variants: glyphs advance by whole
 //!   pixels there, as in Coherent.
 
@@ -44,6 +45,15 @@ pub(super) fn scheme_options() -> i32 {
 	.iter()
 	.map(|o| o.get_raw() as i32)
 	.fold(0, |all, o| all | o)
+}
+
+/// The first and the last byte a `Range` header (`bytes=N-` or `bytes=N-M`) asks for of
+/// a file of `len` bytes.
+fn byte_range(header: &str, len: usize) -> Option<(usize, usize)> {
+	let (from, to) = header.strip_prefix("bytes=")?.split_once('-')?;
+	let from = from.parse().ok()?;
+	let to = if to.is_empty() { usize::MAX } else { to.parse().ok()? }.min(len.checked_sub(1)?);
+	(from <= to).then_some((from, to))
 }
 
 wrap_resource_handler! {
@@ -91,7 +101,7 @@ wrap_resource_handler! {
 			let body = self.files.read(&path).map(|data| {
 				let mime = mime_type(&path);
 				// A tiled background's picture, which Coherent draws upside down.
-				let data = if mime == "image/png" && upside_down::asked_for(&url) {
+				let mut data = if mime == "image/png" && upside_down::asked_for(&url) {
 					upside_down::upside_down(&data).unwrap_or(data)
 				} else if whole_pixel::WANTED && mime.starts_with("font/") {
 					// Glyphs advance by whole pixels, as Coherent's do (macOS).
@@ -99,7 +109,13 @@ wrap_resource_handler! {
 				} else {
 					data
 				};
-				Body::new(mime, data)
+				let range = CefString::from(&request.header_by_name(Some(&"Range".into()))).to_string();
+				let len = data.len();
+				let range = byte_range(&range, len).map(|(from, to)| {
+					data.truncate(to + 1);
+					format!("bytes {from}-{to}/{len}")
+				});
+				Body { range, ..Body::new(mime, data) }
 			});
 			match body {
 				Some(body) => {
@@ -134,10 +150,37 @@ wrap_resource_handler! {
 					Some(&"*".into()),
 					1,
 				);
+				if let Some(range) = &body.range {
+					response.set_status(206);
+					response.set_status_text(Some(&"Partial Content".into()));
+					response.set_header_by_name(Some(&"Content-Range".into()), Some(&range.as_str().into()), 1);
+					response.set_header_by_name(
+						Some(&"Access-Control-Expose-Headers".into()),
+						Some(&"Content-Range".into()),
+						1,
+					);
+				}
 			}
 			if let Some(length) = response_length {
 				*length = body.data.len() as i64;
 			}
+		}
+
+		/// CEF takes the bytes before a `Range` off through this.
+		fn skip(
+			&self,
+			bytes_to_skip: i64,
+			bytes_skipped: Option<&mut i64>,
+			_callback: Option<&mut ResourceSkipCallback>,
+		) -> ::std::os::raw::c_int {
+			let mut body = self.body.lock().unwrap_or_else(|e| e.into_inner());
+			let Some(body) = body.as_mut() else { return 0 };
+			let n = (body.data.len() - body.offset).min(bytes_to_skip.max(0) as usize);
+			body.offset += n;
+			if let Some(skipped) = bytes_skipped {
+				*skipped = n as i64;
+			}
+			1
 		}
 
 		fn read(
@@ -185,5 +228,22 @@ wrap_scheme_handler_factory! {
 		) -> Option<ResourceHandler> {
 			Some(CouiResource::new(self.files.clone(), self.shared.clone(), Arc::new(Mutex::new(None))))
 		}
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::byte_range;
+
+	#[test]
+	fn a_range_is_inside_the_file() {
+		assert_eq!(byte_range("bytes=0-", 10), Some((0, 9)));
+		assert_eq!(byte_range("bytes=9-", 10), Some((9, 9)));
+		assert_eq!(byte_range("bytes=2-5", 10), Some((2, 5)));
+		assert_eq!(byte_range("bytes=2-50", 10), Some((2, 9)));
+		for header in ["", "bytes=10-", "bytes=5-2", "bytes=-5", "bytes=1-,4-", "rows=1-"] {
+			assert_eq!(byte_range(header, 10), None, "{header}");
+		}
+		assert_eq!(byte_range("bytes=0-", 0), None);
 	}
 }
