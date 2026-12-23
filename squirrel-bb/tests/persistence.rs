@@ -64,7 +64,7 @@ fn storages_round_trip_like_the_original() {
 
 /// `writeString` and `writeBool` take any value, converted as the original's do (with a
 /// warning), as vanilla's flags save a null or table value with `writeString`; the
-/// metadata's strings are typed; the number writes take a string as 0.
+/// metadata's strings are typed; the number writes take any other value as 0.
 #[test]
 fn string_and_bool_writes_convert_any_value() {
 	let engine = Engine::new(NoScripts);
@@ -75,7 +75,7 @@ fn string_and_bool_writes_convert_any_value() {
 			w.beginWrite();
 			w.writeString(null); w.writeString({ A = 1 }); w.writeString(2.5); w.writeString("ok");
 			w.writeBool(null); w.writeBool({}); w.writeBool(0); w.writeBool(true);
-			w.writeU8("x"); w.writeF32("1.5");
+			w.writeU8("x"); w.writeF32("1.5"); w.writeU32({ A = 1 }); w.writeI32(null); w.writeU16(true);
 			local raised = false;
 			try { w.getMetaData().setString("k", null); } catch (e) { raised = true; }
 			assert(raised);
@@ -94,6 +94,9 @@ fn string_and_bool_writes_convert_any_value() {
 			assert(r.readBool() == true);
 			assert(r.readU8() == 0);
 			assert(r.readF32() == 0.0);
+			assert(r.readU32() == 0);
+			assert(r.readI32() == 0);
+			assert(r.readU16() == 0);
 			r.endRead();
 			::PersistenceManager.deleteStorages();
 			"#,

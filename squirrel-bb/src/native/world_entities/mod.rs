@@ -28,6 +28,7 @@ use std::rc::Rc;
 
 use squirrel::{ClassBuilder, IdentityMap, Number, SQVM, SqArray, SqBytes, SqClass, SqStrongRef, SqTable};
 
+use super::entity_arg::EntityId;
 use super::inject::{Natives, inject_natives};
 use super::overload::{make_dispatcher, overload_key, single_overload};
 use super::vec::{Position, TileCoords, VecClass};
@@ -1162,7 +1163,7 @@ impl WorldEntities {
 		let get_entity_by_id = {
 			let m = self.machine.clone();
 			// Vanilla's found-loot tooltip asks for the entity of a null id: none.
-			vm.make_closure(move |id: Option<i64>| -> Option<SqStrongRef> {
+			vm.make_closure(move |EntityId(id): EntityId| -> Option<SqStrongRef> {
 				let id = id?;
 				let machine = m.borrow();
 				let rec = &machine.entities[*machine.by_id.get(&id)?];

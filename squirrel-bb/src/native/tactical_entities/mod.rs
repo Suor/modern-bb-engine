@@ -45,7 +45,7 @@ use crate::native::spin::Spin;
 use crate::native::sprite_anim::Anim;
 use crate::native::sprite_class::{self, Flag, Kind, Num, SpriteHandle, SpriteState};
 use crate::native::sprite_color::{SpriteColor, real_time};
-use crate::native::entity_arg::{RosterUnit, TacticalEntity};
+use crate::native::entity_arg::{EntityId, RosterUnit, TacticalEntity};
 use crate::native::vec::{Position, TileCoords};
 use crate::native::{EntityIds, Sprites};
 
@@ -1198,7 +1198,7 @@ impl TacticalEntities {
 		let get_entity_by_id = {
 			let m = self.machine.clone();
 			// Vanilla's found-loot tooltip asks for the entity of a null id: none.
-			vm.make_closure(move |id: Option<i64>| -> Option<SqStrongRef> {
+			vm.make_closure(move |EntityId(id): EntityId| -> Option<SqStrongRef> {
 				let id = id?;
 				let machine = m.borrow();
 				let unit = machine.units.iter().find(|u| u.id == id && !u.dead)?;

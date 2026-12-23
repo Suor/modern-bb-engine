@@ -1,6 +1,6 @@
 //! The save stream's string and bool parameters (`writeString`, `writeBool`), which take
 //! any value as the original's take it, with a warning when it isn't a string or a bool, and
-//! its number parameters, which take a string as 0 (verified in the original).
+//! its number parameters, which take any other value as 0 (verified in the original).
 //!
 //! Every other native checks its arguments' types, but vanilla's own `tag_collection`
 //! (every entity's and the world's `Flags`) saves any flag value that isn't an integer,
@@ -62,7 +62,9 @@ impl FromArg for AnyBool {
 	}
 }
 
-/// A number argument as the original's number parameters read it: a string is 0.
+/// A number argument as the original's number parameters read it: any other value is 0.
+/// Vanilla's contracts write a party itself where its ID belongs (`UnitsSpawned.push(party)`
+/// in `confront_warlord_contract` and others).
 pub(crate) struct AnyNumber {
 	pub value: DynNumber,
 	pub kind: SqObjectType,
@@ -76,8 +78,7 @@ impl FromArg for AnyNumber {
 		let value = match kind {
 			SqObjectType::Integer => DynNumber::Int(value.get_value::<i64>(vm).unwrap_or(0)),
 			SqObjectType::Float => DynNumber::Float(value.get_value::<f64>(vm).unwrap_or(0.0)),
-			SqObjectType::String => DynNumber::Int(0),
-			_ => return Err(format!("invalid type {} ; expected: 'integer|float'", type_name(kind))),
+			_ => DynNumber::Int(0),
 		};
 		Ok(AnyNumber { value, kind })
 	}

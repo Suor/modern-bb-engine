@@ -211,9 +211,9 @@ fn text(s: SqBytes) -> String {
 /// so a float is truncated as `cvttss2si` of an `f32` does, out of range or NaN giving
 /// -2147483648 (probed 2026-10-20: `writeU16(1e10)` writes 0, `writeI32(1e10)`
 /// -2147483648).
-/// The number a number parameter writes, with a warning for a string's 0.
+/// The number a number parameter writes, with a warning for a non-number's 0.
 fn number(native: &str, v: AnyNumber) -> DynNumber {
-	if v.kind == SqObjectType::String {
+	if !matches!(v.kind, SqObjectType::Integer | SqObjectType::Float) {
 		lenient::warn(native, v.kind, "a number", "0");
 	}
 	v.value

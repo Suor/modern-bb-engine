@@ -187,6 +187,22 @@ pub(crate) fn unit_identity(vm: &SQVM, value: &SqStrongRef) -> i64 {
 	value.identity()
 }
 
+/// An entity id argument: a number, or `None` for any other value, which names no entity in
+/// the original either (probed). Vanilla's contracts ask for a party by the party itself.
+pub(crate) struct EntityId(pub Option<i64>);
+
+impl FromArg for EntityId {
+	const MASK: &'static str = ".";
+
+	fn from_arg(vm: &SQVM, value: SqStrongRef) -> Result<Self, String> {
+		Ok(EntityId(match value.kind() {
+			SqObjectType::Integer => value.get_value::<i64>(vm),
+			SqObjectType::Float => value.get_value::<f64>(vm).map(|f| f as i64),
+			_ => None,
+		}))
+	}
+}
+
 #[cfg(test)]
 mod tests {
 	use squirrel::{SQVM, SqTable};
