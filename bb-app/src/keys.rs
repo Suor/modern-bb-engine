@@ -82,6 +82,9 @@ pub fn code(key: KeyCode) -> Option<EngineKey> {
 ///   leaves the key as it is: Windows names those layouts' keys as US ones.
 /// - A numpad key with NumLock off is the key it stands for (Home, an arrow, Delete),
 ///   or none (the middle 5).
+/// - A key without a code of its own that types `-`, `+` or `=` is the numpad's minus or
+///   plus: the original drops them, and a laptop has no other key for what the scripts
+///   put on those.
 /// - Any other key (the digits, whatever they type) is the key itself.
 pub fn code_for(physical: KeyCode, logical: &Key) -> Option<EngineKey> {
 	code(layout_key(physical, logical)?)
@@ -102,6 +105,8 @@ fn layout_key(physical: KeyCode, logical: &Key) -> Option<KeyCode> {
 					];
 					Some(letters[usize::from(letter)])
 				}
+				(Some('-'), None) if code(physical).is_none() => Some(NumpadSubtract),
+				(Some('+' | '='), None) if code(physical).is_none() => Some(NumpadAdd),
 				_ => Some(physical),
 			}
 		}
@@ -197,6 +202,18 @@ mod tests {
 		// AltGr+E on a German layout types `€`.
 		assert_eq!(code_for(KeyCode::KeyE, &typed("€")), Some(EngineKey::E));
 		assert_eq!(code_for(KeyCode::Escape, &Key::Named(NamedKey::Escape)), Some(EngineKey::Escape));
+	}
+
+	#[test]
+	fn the_main_rows_minus_and_plus_are_the_numpads() {
+		let typed = |physical: KeyCode, s: &str| code_for(physical, &Key::Character(s.into()));
+		assert_eq!(typed(KeyCode::Minus, "-"), Some(EngineKey::Subtract));
+		assert_eq!(typed(KeyCode::Equal, "="), Some(EngineKey::Add));
+		assert_eq!(typed(KeyCode::Equal, "+"), Some(EngineKey::Add));
+		// A German layout's `+`, and its Shift+0.
+		assert_eq!(typed(KeyCode::BracketRight, "+"), Some(EngineKey::Add));
+		assert_eq!(typed(KeyCode::Digit0, "="), Some(EngineKey::Zero));
+		assert_eq!(typed(KeyCode::Minus, "_"), None);
 	}
 
 	#[test]
