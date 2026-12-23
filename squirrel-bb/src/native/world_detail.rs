@@ -60,10 +60,12 @@ pub struct DetailData {
 	/// Its entity id: a detail takes one from the counter every entity shares, as the
 	/// original's decals do (worldgen spawns some 18,000).
 	pub id: i64,
-	/// Where it is: its spawn tile's centre plus its offset, in world units.
+	/// Where it is: its spawn tile's centre plus the spawn's offset, in world units.
 	pub pos: (f32, f32),
-	/// Its offset from the tile's centre: the spawn's, or `setOffset`'s since.
+	/// The spawn's offset from the tile's centre.
 	pub offset: (f32, f32),
+	/// `setOffset`'s, in place of its brush's until another is set.
+	pub brush_offset: Option<(f32, f32)>,
 	/// Its draw order key (the original's Z): `trunc(y)` + the brush's depth bias + the
 	/// z level − the spawn tile's axial-r parity.
 	pub z: i32,
@@ -95,6 +97,7 @@ impl Default for DetailData {
 			id: 0,
 			pos: (0.0, 0.0),
 			offset: (0.0, 0.0),
+			brush_offset: None,
 			z: 0,
 			brush_bits: 0,
 			logged: false,
@@ -121,6 +124,7 @@ impl DetailData {
 			scale: self.scale,
 			ignore_ambient: self.ignore_ambient,
 			pos: self.pos,
+			brush_offset: self.brush_offset,
 			z: self.z,
 		}
 	}
@@ -283,13 +287,13 @@ impl SpriteState for DetailData {
 	}
 	fn store_brush(&mut self, sprites: &Sprites, brush: String) {
 		self.brush_bits = sprites.brush_bits(&brush, self.brush_bits);
+		if *self.brush != *brush {
+			self.brush_offset = None;
+		}
 		self.brush = sprites.name(&brush);
 	}
-	// It moves with its offset; its draw order stays the spawn's.
 	fn set_offset(&mut self, x: f64, y: f64) {
-		let (x, y) = (x as f32, y as f32);
-		self.pos = (self.pos.0 - self.offset.0 + x, self.pos.1 - self.offset.1 + y);
-		self.offset = (x, y);
+		self.brush_offset = Some((x as f32, y as f32));
 	}
 	fn num(&self, n: Num) -> f64 {
 		match n {
@@ -439,14 +443,15 @@ mod tests {
 	}
 
 	#[test]
-	fn an_offset_moves_it_from_its_tiles_centre() {
+	fn a_set_offset_leaves_the_spawns() {
 		let d = detail(0);
 		{
 			let mut d = d.borrow_mut();
 			(d.pos, d.offset) = ((105.0, 210.0), (5.0, 10.0));
 			d.set_offset(-3.0, 0.0);
 		}
-		assert_eq!((d.borrow().pos, d.borrow().offset), ((97.0, 200.0), (-3.0, 0.0)));
+		let d = d.borrow();
+		assert_eq!((d.pos, d.offset, d.brush_offset), ((105.0, 210.0), (5.0, 10.0), Some((-3.0, 0.0))));
 	}
 
 	#[test]

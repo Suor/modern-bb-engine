@@ -101,6 +101,7 @@ fn sprite(name: &str, brush: &str, offset: (f64, f64), scaling: bool) -> SceneSp
 		scale: 1.0,
 		visible: true,
 		offset,
+		brush_offset: None,
 		flipped: false,
 		rotation: 0.0,
 		ignore_ambient: false,

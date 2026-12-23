@@ -68,6 +68,7 @@ fn read_sprite(r: &mut SaveReader, owner: i64) -> Result<UnitSpriteData, String>
 		brush,
 		color,
 		offset,
+		brush_offset: None,
 		scale: r.f64()?,
 		rotation: r.f64()?,
 		saturation: r.f64()?,

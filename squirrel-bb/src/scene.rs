@@ -106,6 +106,8 @@ pub struct PortraitSprite {
 	pub flipped: bool,
 	/// From the entity's anchor, in world units with y up.
 	pub offset: (f32, f32),
+	/// In place of its brush's offset, scaled with the sprite as that is.
+	pub brush_offset: Option<(f32, f32)>,
 	pub visible: bool,
 	/// Drawn into portraits (`setSpriteRenderToTexture`).
 	pub in_portrait: bool,
@@ -219,8 +221,10 @@ pub struct SceneDetail {
 	pub saturation: f64,
 	pub scale: f64,
 	pub ignore_ambient: bool,
-	/// Where it is: its tile's centre plus its offset, in world units.
+	/// Where it is: its tile's centre plus the spawn's offset, in world units.
 	pub pos: (f32, f32),
+	/// In place of its brush's offset, scaled with it as that is.
+	pub brush_offset: Option<(f32, f32)>,
 	/// Its draw order key (the original's Z).
 	pub z: i32,
 }
@@ -242,6 +246,7 @@ impl Default for SceneDetail {
 			scale: 1.0,
 			ignore_ambient: false,
 			pos: (0.0, 0.0),
+			brush_offset: None,
 			z: 0,
 		}
 	}
@@ -297,6 +302,8 @@ pub struct SceneSprite {
 	pub visible: bool,
 	/// From the entity's position, in world units with y up.
 	pub offset: (f64, f64),
+	/// In place of its brush's offset, scaled with the sprite as that is.
+	pub brush_offset: Option<(f32, f32)>,
 	pub flipped: bool,
 	/// Degrees, counter-clockwise.
 	pub rotation: f32,

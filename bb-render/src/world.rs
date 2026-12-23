@@ -327,22 +327,21 @@ fn quads_of<'a>(
 }
 
 /// Sprite `brush`'s quad showing `frame` of it (its first if it has no such frame) at
-/// `anchor` plus `offset` (both scaled with it), drawn as `look` says: its atlas, its
-/// depth bias and its quad (texture 0). `None` for an unknown brush or one without frames.
+/// `anchor`, drawn as `look` says, with `offset` in place of its brush's if given: its
+/// atlas, its depth bias and its quad (texture 0). `None` for an unknown brush or one
+/// without frames.
 pub(crate) fn sprite_quad<'a>(
 	sprites: &'a SpriteRegistry,
 	brush: &str,
 	frame: u32,
 	anchor: [f32; 2],
-	offset: [f32; 2],
+	offset: Option<(f32, f32)>,
 	look: Look,
 ) -> Option<(&'a str, i8, Quad)> {
 	let (sheet, sprite) = sprites.get(brush)?;
 	// The frame its animation shows (see `squirrel_bb::native::sprite_anim`).
 	let frame = sprite.frames.get(frame as usize).or(sprite.frames.first())?;
-	// Offsets scale with the sprite (so an unscaled sprite keeps its screen offset too).
-	let anchor = [anchor[0] + offset[0] * look.scale, anchor[1] + offset[1] * look.scale];
-	Some((&sheet.sheet.texture, sprite.depth_bias, brush_quad(sprite, frame, anchor, look)))
+	Some((&sheet.sheet.texture, sprite.depth_bias, brush_quad(sprite, frame, anchor, offset, look)))
 }
 
 /// `sprite`'s `frame` drawn at `at` as the original's sprite draws it (`0x52c490`): the
@@ -350,12 +349,13 @@ pub(crate) fn sprite_quad<'a>(
 /// it about the brush's pivot (`0x52c72e`), which isn't scaled. Mirrored, all of that is
 /// mirrored about `at`: the offset's x (`0x52c628`), the pivot's x (`0x52c750`) and the
 /// turn (`0x52c711`, the angle times -1), so a mirrored sprite is its unmirrored self's
-/// mirror image.
-pub fn brush_quad(sprite: &BrushSprite, frame: &BrushFrame, at: [f32; 2], look: Look) -> Quad {
+/// mirror image. `offset`, if given, is in place of the brush's (`setOffset`).
+pub fn brush_quad(sprite: &BrushSprite, frame: &BrushFrame, at: [f32; 2], offset: Option<(f32, f32)>, look: Look) -> Quad {
+	let offset = offset.unwrap_or((sprite.offset_x.into(), sprite.offset_y.into()));
 	let mirror = if look.flipped { -1.0 } else { 1.0 };
 	let anchor = [
-		at[0] + mirror * f32::from(sprite.offset_x) * look.scale,
-		at[1] + f32::from(sprite.offset_y) * look.scale,
+		at[0] + mirror * offset.0 * look.scale,
+		at[1] + offset.1 * look.scale,
 	];
 	quad_about(frame, anchor, sprite.pivot, look)
 }
@@ -367,7 +367,7 @@ pub(crate) fn terrain_quad<'a>(tile: &SceneTile, sprites: &'a SpriteRegistry) ->
 		return None;
 	}
 	let anchor = [tile.pos.0 as f32, tile.pos.1 as f32];
-	let (texture, depth_bias, mut quad) = sprite_quad(sprites, &tile.brush, 0, anchor, [0.0; 2], Look::PLAIN)?;
+	let (texture, depth_bias, mut quad) = sprite_quad(sprites, &tile.brush, 0, anchor, None, Look::PLAIN)?;
 	// A flipped tile swaps its texture's left and right, in place (`0x573ab3`).
 	if tile.flipped {
 		let uv = &mut quad.uv;
@@ -388,7 +388,7 @@ pub(crate) fn detail_quad<'a>(detail: &SceneDetail, sprites: &'a SpriteRegistry)
 		rotation: detail.rotation as f32,
 		tint: [(detail.tint >> 16) as u8, (detail.tint >> 8) as u8, detail.tint as u8],
 	};
-	let (texture, _, quad) = sprite_quad(sprites, &detail.brush, detail.frame, [detail.pos.0, detail.pos.1], [0.0; 2], look)?;
+	let (texture, _, quad) = sprite_quad(sprites, &detail.brush, detail.frame, [detail.pos.0, detail.pos.1], detail.brush_offset, look)?;
 	// Its `Saturation` (the steppe's brush is 0.8), and `IgnoreAmbientColor` (a house's lit
 	// windows at night, see [`unlit`]).
 	Some((
@@ -582,6 +582,7 @@ mod tests {
 				scale,
 				visible: true,
 				offset: (0.0, 0.0),
+				brush_offset: None,
 				flipped: false,
 				rotation: 0.0,
 				ignore_ambient: false,

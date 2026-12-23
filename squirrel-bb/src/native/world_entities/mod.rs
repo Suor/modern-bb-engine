@@ -67,9 +67,11 @@ struct SpriteData {
 	scale: f64,
 	visible: bool,
 	ignore_ambient: bool,
-	/// From the entity's position, in world units with y up (`setOffset`,
-	/// `setSpriteOffset`).
+	/// From the entity's position, in world units with y up (`setSpriteOffset`).
 	offset: (f64, f64),
+	/// `setOffset`'s, in place of its brush's until another is set (one field in the
+	/// original, `0x4a3ae0`, `0x52c029`); not saved, as there.
+	brush_offset: Option<(f32, f32)>,
 	/// Mirrored left to right (`setHorizontalFlipping`).
 	flipped: bool,
 	/// `setSpriteScaling(name, false)` turns it off.
@@ -117,6 +119,7 @@ impl SpriteData {
 			visible: true,
 			ignore_ambient: false,
 			offset: (0.0, 0.0),
+			brush_offset: None,
 			flipped: false,
 			scaling: true,
 			colorization: true,
@@ -626,10 +629,13 @@ impl SpriteState for SpriteData {
 	}
 	fn store_brush(&mut self, sprites: &Sprites, brush: String) {
 		self.brush_bits = sprites.brush_bits(&brush, self.brush_bits);
+		if *self.brush != *brush {
+			self.brush_offset = None;
+		}
 		self.brush = sprites.name(&brush);
 	}
 	fn set_offset(&mut self, x: f64, y: f64) {
-		self.offset = (x, y);
+		self.brush_offset = Some((x as f32, y as f32));
 	}
 	fn num(&self, n: Num) -> f64 {
 		match n {
@@ -1335,6 +1341,7 @@ impl WorldEntities {
 					saturation: 1.0,
 					flipped: s.flipped,
 					offset: (s.offset.0 as f32, s.offset.1 as f32),
+					brush_offset: s.brush_offset,
 					visible: s.visible,
 					in_portrait: s.in_portrait,
 					keeps_screen_size: !s.scaling,
@@ -1383,6 +1390,7 @@ impl WorldEntities {
 							scale: s.scale,
 							visible: s.visible,
 							offset: s.offset,
+							brush_offset: s.brush_offset,
 							flipped: s.flipped,
 							rotation: s.rotation,
 							ignore_ambient: s.ignore_ambient,

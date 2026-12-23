@@ -117,6 +117,7 @@ fn look(name: &str, brush: &str, color: u32) -> SceneSprite {
 		scale: 1.0,
 		visible: true,
 		offset: (0.0, 0.0),
+		brush_offset: None,
 		flipped: false,
 		rotation: 0.0,
 		ignore_ambient: false,

@@ -578,6 +578,7 @@ impl TacticalGrid {
 							flags: d.flags,
 							mirrored: d.mirrored,
 							offset: d.offset,
+							brush_offset: d.brush_offset,
 							rotation: if in_steps { d.drawn_rotation() } else { d.rotation },
 							scale: d.scale,
 							saturation: d.saturation,

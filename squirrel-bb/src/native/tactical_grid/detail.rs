@@ -38,8 +38,10 @@ pub(crate) struct DetailData {
 	/// The script's flags (for `clear(flags)` and flag 8).
 	pub flags: i64,
 	pub mirrored: bool,
-	/// From the tile's centre, in world units with y up.
+	/// From the tile's centre, in world units with y up (the spawn's).
 	pub offset: (f32, f32),
+	/// `setOffset`'s, in place of its brush's until another is set.
+	pub brush_offset: Option<(f32, f32)>,
 	/// Degrees, counter-clockwise.
 	pub rotation: f32,
 	/// Its `Torque` (see `spin`).
@@ -159,6 +161,7 @@ pub(super) fn spawn(
 		flags: spawn.flags,
 		mirrored,
 		offset: spawn.offset,
+		brush_offset: None,
 		rotation,
 		spin: Spin::new(rotation_speed),
 		scale,
@@ -198,10 +201,13 @@ impl SpriteState for DetailData {
 		&self.brush
 	}
 	fn store_brush(&mut self, _sprites: &Sprites, brush: String) {
+		if self.brush != brush {
+			self.brush_offset = None;
+		}
 		self.brush = brush;
 	}
 	fn set_offset(&mut self, x: f64, y: f64) {
-		self.offset = (x as f32, y as f32);
+		self.brush_offset = Some((x as f32, y as f32));
 	}
 	fn num(&self, n: Num) -> f64 {
 		match n {

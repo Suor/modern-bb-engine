@@ -34,8 +34,9 @@ pub(crate) const KINDS: usize = 8;
 pub(crate) enum Item {
 	/// An entity's sprite at its anchor (the entity's position), in its entity's layer
 	/// at its sort key (see [`items`]). Its look's scale has the zoom in it for a sprite
-	/// that keeps its screen size (`setSpriteScaling`).
-	Sprite { brush: Rc<str>, frame: u32, anchor: [f32; 2], offset: [f32; 2], look: Look, unlit: bool, layer: Layer, key: i64 },
+	/// that keeps its screen size (`setSpriteScaling`); its offset isn't scaled, its
+	/// brush's, or the one in place of that, is.
+	Sprite { brush: Rc<str>, frame: u32, anchor: [f32; 2], offset: [f32; 2], brush_offset: Option<(f32, f32)>, look: Look, unlit: bool, layer: Layer, key: i64 },
 	/// A cloud and its shadow.
 	Cloud { brush: &'static str, pos: [f32; 2], scale: f32, alpha: f32, color: u32, key: i64 },
 	/// A region's name, at `pixel` world units per screen pixel.
@@ -98,16 +99,17 @@ impl Item {
 	/// Its quads, in push order, onto `out`.
 	pub(crate) fn quads<'a>(&self, sprites: &'a SpriteRegistry, fonts: WorldFonts<'a>, out: &mut Vec<ItemQuad<'a>>) {
 		// `key`: the sort key without the brush's depth bias, which is added here.
-		let mut push = |layer: Layer, key: i64, brush: &str, frame: u32, anchor: [f32; 2], offset: [f32; 2], look: Look| {
-			let (texture, depth_bias, quad) = sprite_quad(sprites, brush, frame, anchor, offset, look)?;
+		let mut push = |layer: Layer, key: i64, brush: &str, frame: u32, anchor: [f32; 2], look: Look| {
+			let (texture, depth_bias, quad) = sprite_quad(sprites, brush, frame, anchor, None, look)?;
 			out.push(ItemQuad { layer, key: key + i64::from(depth_bias), texture, quad });
 			Some(out.len() - 1)
 		};
 		match self {
 			// At its entity's key as it is: an entity's sprites don't add their brush's
 			// depth bias (`0x4e7ac0`).
-			Item::Sprite { brush, frame, anchor, offset, look, unlit: dark, layer, key } => {
-				if let Some((texture, _, quad)) = sprite_quad(sprites, brush, *frame, *anchor, *offset, *look) {
+			Item::Sprite { brush, frame, anchor, offset, brush_offset, look, unlit: dark, layer, key } => {
+				let at = [anchor[0] + offset[0], anchor[1] + offset[1]];
+				if let Some((texture, _, quad)) = sprite_quad(sprites, brush, *frame, at, *brush_offset, *look) {
 					let quad = Quad { flags: unlit(*dark), ..quad };
 					out.push(ItemQuad { layer: *layer, key: *key, texture, quad });
 				}
@@ -123,9 +125,9 @@ impl Item {
 					..Look::PLAIN
 				};
 				let below = [pos[0], pos[1] + CLOUD_SHADOW_DROP * scale];
-				push(Layer::Effects, key + 2000, brush, 0, below, [0.0; 2], shadow);
+				push(Layer::Effects, key + 2000, brush, 0, below, shadow);
 				let look = Look { scale: *scale, alpha: alpha * 255.0, tint: [r, g, b], ..Look::PLAIN };
-				push(Layer::Effects, *key, brush, 0, *pos, [0.0; 2], look);
+				push(Layer::Effects, *key, brush, 0, *pos, look);
 			}
 			Item::Region { text, pos, scale, rotation, pixel } => {
 				let Some(font) = fonts.region else { return };
@@ -167,18 +169,18 @@ impl Item {
 			// Key 0 in the details layer, after the region names (`0x4e49a0`).
 			Item::Footprint { brush, pos, scale, alpha } => {
 				let look = Look { scale: *scale, alpha: *alpha, ..Look::PLAIN };
-				push(Layer::Details, 0, brush, 0, *pos, [0.0; 2], look);
+				push(Layer::Details, 0, brush, 0, *pos, look);
 			}
 			// Key 0 in the effects layer, under the clouds.
 			Item::Wave { brush, pos, alpha } => {
 				let look = Look { alpha: *alpha, ..Look::PLAIN };
-				push(Layer::Effects, 0, brush, 0, *pos, [0.0; 2], look);
+				push(Layer::Effects, 0, brush, 0, *pos, look);
 			}
 			// Key 0 in the effects layer, after the waves.
 			Item::Particle { brush, pos, color, scale, rotation } => {
 				let [a, r, g, b] = color.to_be_bytes();
 				let look = Look { scale: *scale, alpha: f32::from(a), rotation: *rotation, tint: [r, g, b], ..Look::PLAIN };
-				push(Layer::Effects, 0, brush, 0, *pos, [0.0; 2], look);
+				push(Layer::Effects, 0, brush, 0, *pos, look);
 			}
 			// Sorted by its key among the effects: white at alpha 0xa8 over its shadow, the
 			// same frame at alpha 0x10, 1.25 times as large and offset 150 down (an offset
@@ -190,9 +192,9 @@ impl Item {
 					tint: [0; 3],
 					..Look::PLAIN
 				};
-				push(Layer::Effects, *key, brush, *frame, *pos, [0.0, -BIRD_SHADOW_DROP], shadow);
+				push(Layer::Effects, *key, brush, *frame, [pos[0], pos[1] - BIRD_SHADOW_DROP * shadow.scale], shadow);
 				let look = Look { alpha: f32::from(BIRD_ALPHA), ..Look::PLAIN };
-				push(Layer::Effects, *key, brush, *frame, *pos, [0.0; 2], look);
+				push(Layer::Effects, *key, brush, *frame, *pos, look);
 			}
 			// A child of its entity's, in its layer at its own key (see `squirrel_bb`'s
 			// `world_entities::draw_key`).
@@ -242,6 +244,7 @@ pub(crate) fn items<'s>(scene: &'s WorldScene, view: &WorldView, fonts: WorldFon
 				frame: sprite.frame,
 				anchor,
 				offset: [sprite.offset.0 as f32, sprite.offset.1 as f32],
+				brush_offset: sprite.brush_offset,
 				look: Look {
 					scale,
 					flipped: sprite.flipped,
@@ -311,6 +314,7 @@ mod tests {
 			scale: 1.0,
 			visible: true,
 			offset: (0.0, 0.0),
+			brush_offset: None,
 			flipped: false,
 			rotation: 0.0,
 			ignore_ambient: false,
@@ -329,6 +333,38 @@ mod tests {
 			color: 0xffff_ffff,
 			offset: (0.0, 0.0),
 		}
+	}
+
+	/// Where a sprite draws: its own offset in world units at any scale, and its brush's
+	/// (`pole`'s, 35 up) or the one in its place scaled with it, mirrored with it too.
+	#[test]
+	fn a_sprites_offsets() {
+		let middle = |sprite: SceneSprite| {
+			let entity = SceneEntity {
+				id: 1,
+				pos: (100.0, 0.0),
+				shown: true,
+				in_details: true,
+				key: 0,
+				sprites: vec![sprite],
+				labels: Vec::new(),
+			};
+			let scene = WorldScene { entities: vec![entity], ..WorldScene::default() };
+			// Two world units a screen pixel.
+			let view = WorldView { fit: 1.0, center: [0.0, 0.0], zoom: 0.5, width: 800, height: 600 };
+			let (registry, mut out) = (registry(), Vec::new());
+			for item in items(&scene, &view, WorldFonts::default()) {
+				item.quads(&registry, WorldFonts::default(), &mut out);
+			}
+			let corners = out[0].quad.corners;
+			[0, 1].map(|i| corners.iter().map(|c| c[i]).sum::<f32>() / 4.0)
+		};
+		// Its picture's middle is 21 left of its anchor.
+		let pole = || sprite("pole", false);
+		assert_eq!(middle(pole()), [58.0, 70.0]);
+		assert_eq!(middle(SceneSprite { offset: (4.0, 10.0), ..pole() }), [62.0, 80.0]);
+		assert_eq!(middle(SceneSprite { brush_offset: Some((4.0, 50.0)), ..pole() }), [66.0, 100.0]);
+		assert_eq!(middle(SceneSprite { brush_offset: Some((4.0, 50.0)), flipped: true, ..pole() }), [134.0, 100.0]);
 	}
 
 	/// A location's sprites and label are in the details layer, a party's in the

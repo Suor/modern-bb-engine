@@ -228,6 +228,8 @@ pub struct SceneTacticalSprite {
 	pub flipped: bool,
 	/// From the entity's position, in world units with y up.
 	pub offset: (f32, f32),
+	/// In place of its brush's offset, scaled with the sprite as that is.
+	pub brush_offset: Option<(f32, f32)>,
 	pub ignore_ambient: bool,
 	/// `setSpriteOcclusion`'s three values, for a tree's or boulder's top.
 	pub occlusion: Option<(i64, i64, i64)>,
@@ -279,6 +281,8 @@ pub struct SceneTacticalDetail {
 	pub mirrored: bool,
 	/// From the tile's centre, in world units with y up.
 	pub offset: (f32, f32),
+	/// In place of its brush's offset, scaled with it as that is.
+	pub brush_offset: Option<(f32, f32)>,
 	/// Degrees, counter-clockwise.
 	pub rotation: f32,
 	pub scale: f32,

@@ -290,3 +290,31 @@ fn a_new_campaign_world_is_ready_to_draw() {
 	// The zoom closes a share of the gap each frame, so it only nears its target.
 	assert!(end[..2] == [6000.0, 5000.0] && (end[2] - 2.0).abs() < 1e-5, "arrived: {end:?}");
 }
+
+/// `setOffset` stands in for the brush's offset until another brush is set;
+/// `setSpriteOffset` is the entity's own and stays (`0x4a3ae0`, `0x52bf50`).
+#[test]
+fn a_sprites_set_offset_lasts_until_another_brush() {
+	let dir = Path::new(harness::STEAM_DATA_DIR);
+	if !dir.exists() {
+		bb_engine::harness::skip(format!("{} not present", dir.display()));
+		return;
+	}
+	let engine = harness::open_install(dir).expect("open install");
+	harness::boot_menu(&engine).expect("boot the menu");
+	harness::prepare_new_campaign(&engine, "rust-engine-test").expect("prepare the campaign");
+	harness::start_new_campaign(&engine).expect("start the campaign");
+	let offsets = |script: &str| {
+		engine.run_script(script, "offsets").expect("run");
+		let scene = engine.world_scene();
+		let sprite = scene.entities.iter().flat_map(|e| &e.sprites).find(|s| &*s.name == "offsets").expect("the sprite");
+		(sprite.offset, sprite.brush_offset)
+	};
+	let made = offsets(
+		"::__p <- ::World.State.getPlayer(); ::__s <- ::__p.addSprite(\"offsets\"); ::__s.setBrush(\"banner_noble_12\"); \
+		 ::__p.setSpriteOffset(\"offsets\", ::createVec(3, 4)); ::__s.setOffset(::createVec(0, 50));",
+	);
+	assert_eq!(made, ((3.0, 4.0), Some((0.0, 50.0))));
+	assert_eq!(offsets("::__s.setBrush(\"banner_noble_12\");"), made, "the brush it has");
+	assert_eq!(offsets("::__s.setBrush(\"banner_noble_13\");"), ((3.0, 4.0), None));
+}

@@ -59,9 +59,10 @@ struct UnitSpriteData {
 	/// `Color` (ARGB; `Alpha` is its top byte) and its fade. Skeletons copy their body's
 	/// into their blood colour.
 	color: SpriteColor,
-	/// From the unit's position, in world units with y up (`setSpriteOffset`, the
-	/// sprite's `setOffset`).
+	/// From the unit's position, in world units with y up (`setSpriteOffset`).
 	offset: (f64, f64),
+	/// `setOffset`'s, in place of its brush's until another is set; not saved.
+	brush_offset: Option<(f32, f32)>,
 	scale: f64,
 	rotation: f64,
 	saturation: f64,
@@ -109,6 +110,7 @@ impl UnitSpriteData {
 			brush: String::new(),
 			color: SpriteColor::default(),
 			offset: (0.0, 0.0),
+			brush_offset: None,
 			scale: 1.0,
 			rotation: 0.0,
 			saturation: 1.0,
@@ -406,10 +408,13 @@ impl SpriteState for UnitSpriteData {
 	}
 	fn store_brush(&mut self, sprites: &Sprites, brush: String) {
 		self.brush_bits = sprites.brush_bits(&brush, self.brush_bits);
+		if self.brush != brush {
+			self.brush_offset = None;
+		}
 		self.brush = brush;
 	}
 	fn set_offset(&mut self, x: f64, y: f64) {
-		self.offset = (x, y);
+		self.brush_offset = Some((x as f32, y as f32));
 	}
 	fn num(&self, n: Num) -> f64 {
 		match n {
@@ -1422,6 +1427,7 @@ impl TacticalEntities {
 							visible: s.visible,
 							flipped: s.flipped,
 							offset: (s.offset.0 as f32, s.offset.1 as f32),
+							brush_offset: s.brush_offset,
 							ignore_ambient: s.ignore_ambient,
 							occlusion: s.occlusion,
 							frame: s.anim.frame(),
@@ -1459,6 +1465,7 @@ impl TacticalEntities {
 					saturation: portrait_look(s).1 as f32,
 					flipped: s.flipped,
 					offset: (s.offset.0 as f32, s.offset.1 as f32),
+					brush_offset: s.brush_offset,
 					visible: s.visible,
 					in_portrait: s.in_portrait,
 					keeps_screen_size: false,

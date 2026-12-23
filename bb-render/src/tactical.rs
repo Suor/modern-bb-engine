@@ -191,12 +191,22 @@ impl Builder<'_> {
 
 	/// A detail or an entity's sprite: placed by the brush's offset and frame.
 	fn placed(&mut self, brush: &str, anchor: [f32; 2], look: Look, saturation: f32, level: u32) {
-		self.placed_frame(brush, 0, anchor, look, saturation, level);
+		self.placed_frame(brush, 0, anchor, None, look, saturation, level);
 	}
 
 	/// As [`Builder::placed`], showing frame `frame` of the brush (its animation's; see
-	/// `squirrel_bb::native::sprite_anim`).
-	fn placed_frame(&mut self, brush: &str, frame: u32, anchor: [f32; 2], look: Look, saturation: f32, level: u32) {
+	/// `squirrel_bb::native::sprite_anim`), with `offset` in place of the brush's if given.
+	#[allow(clippy::too_many_arguments)]
+	fn placed_frame(
+		&mut self,
+		brush: &str,
+		frame: u32,
+		anchor: [f32; 2],
+		offset: Option<(f32, f32)>,
+		look: Look,
+		saturation: f32,
+		level: u32,
+	) {
 		let Some((sheet, sprite)) = self.sprites.get(brush) else {
 			return;
 		};
@@ -207,7 +217,7 @@ impl Builder<'_> {
 			texture: self.atlases.index_of(&sheet.sheet.texture),
 			saturation,
 			level,
-			..brush_quad(sprite, frame, anchor, look)
+			..brush_quad(sprite, frame, anchor, offset, look)
 		});
 	}
 }
@@ -414,7 +424,7 @@ fn draw_dressing(b: &mut Builder, tile: &SceneTacticalTile, on: &OnTile, fade: F
 			tint: [r, g, b_],
 		};
 		let anchor = [x + detail.offset.0, y + detail.offset.1];
-		b.placed_frame(&detail.brush, detail.frame, anchor, look, detail.saturation * hidden, level);
+		b.placed_frame(&detail.brush, detail.frame, anchor, detail.brush_offset, look, detail.saturation * hidden, level);
 	}
 	// The pools on the ground (`spawnPoolEffect`), under what stands there.
 	for pool in &on.pools {
@@ -461,7 +471,7 @@ fn draw_dressing(b: &mut Builder, tile: &SceneTacticalTile, on: &OnTile, fade: F
 			tint: [r, g, b_],
 			..Look::PLAIN
 		};
-		b.placed_frame(&splat.brush, splat.frame, [splat.pos.0, splat.pos.1], look, 1.0, level);
+		b.placed_frame(&splat.brush, splat.frame, [splat.pos.0, splat.pos.1], None, look, 1.0, level);
 	}
 }
 
@@ -483,9 +493,9 @@ fn draw_entity_sprites(b: &mut Builder, entity: &SceneTacticalEntity, fade: Opti
 			rotation: sprite.rotation,
 			tint: [r, g, b_],
 		};
-		let at = [anchor[0] + sprite.offset.0 * sprite.scale, anchor[1] + sprite.offset.1 * sprite.scale];
+		let at = [anchor[0] + sprite.offset.0, anchor[1] + sprite.offset.1];
 		let before = b.quads.len();
-		b.placed_frame(&sprite.brush, sprite.frame, at, look, sprite.saturation * saturation, level);
+		b.placed_frame(&sprite.brush, sprite.frame, at, sprite.brush_offset, look, sprite.saturation * saturation, level);
 		for quad in &mut b.quads[before..] {
 			quad.flags = crate::world::unlit(sprite.ignore_ambient);
 		}
@@ -849,6 +859,7 @@ mod tests {
 				visible: true,
 				flipped: false,
 				offset: (0.0, 0.0),
+				brush_offset: None,
 				ignore_ambient: false,
 				occlusion: None,
 				frame: 0,
@@ -891,6 +902,50 @@ mod tests {
 		assert!(!raised.is_empty(), "the unit is drawn");
 		assert_ne!(raised, corners(&scene_with((0.0, 0.0), 0.0)), "the offset moves it");
 		assert_eq!(raised, corners(&scene_with((0.0, 0.0), 10.0)), "as far as the unit 10 units higher");
+		let halved = |offset: (f32, f32), lift: f64| {
+			let mut scene = scene_with(offset, lift);
+			scene.entities[0].sprites[0].scale = 0.5;
+			corners(&scene)
+		};
+		assert_eq!(halved((0.0, 10.0), 0.0), halved((0.0, 0.0), 10.0), "whatever its scale");
+	}
+
+	/// A `setOffset` stands in for the brush's offset (`pole`'s, 35 up), scaled with the
+	/// sprite, on a unit and on a tile's detail, whose spawn's offset stays.
+	#[test]
+	fn a_set_offset_takes_the_brushs_place() {
+		let top = |unit_offset: Option<(f32, f32)>, detail_offset: Option<(f32, f32)>| {
+			let mut unit = entity(1, 1, "pole", false, false);
+			(unit.sprites[0].scale, unit.sprites[0].brush_offset) = (0.5, unit_offset);
+			let mut ground = tile(0, true);
+			ground.details.push(SceneTacticalDetail {
+				brush: "pole".into(),
+				flags: 0,
+				mirrored: false,
+				offset: (0.0, 7.0),
+				brush_offset: detail_offset,
+				rotation: 0.0,
+				scale: 0.5,
+				saturation: 1.0,
+				color: 0xffff_ffff,
+				frame: 0,
+			});
+			let scene = TacticalScene {
+				width: 2,
+				height: 1,
+				tiles: vec![ground, tile(1, true)],
+				entities: vec![unit],
+				..TacticalScene::default()
+			};
+			let mut tops: Vec<f32> =
+				quads_of(&scene).iter().filter(|q| name_of(q) == "pole").map(|q| q.corners[0][1].max(q.corners[2][1])).collect();
+			tops.sort_by(f32::total_cmp);
+			tops
+		};
+		// The picture reaches 64 over its anchor: half that, and half the offset.
+		assert_eq!(top(None, None), [49.5, 56.5]);
+		assert_eq!(top(Some((0.0, 80.0)), None), [56.5, 72.0]);
+		assert_eq!(top(None, Some((0.0, 80.0))), [49.5, 79.0]);
 	}
 
 	/// Spearwall lowers a spetum by turning its `arms_icon` -70° (two-handed; -33° one-handed),
@@ -982,6 +1037,7 @@ mod tests {
 				flags: 0,
 				mirrored: false,
 				offset: (0.0, 0.0),
+				brush_offset: None,
 				rotation: 0.0,
 				scale: 1.0,
 				color: 0xffff_ffff,
@@ -1200,6 +1256,7 @@ mod tests {
 			flags: 0,
 			mirrored: false,
 			offset: (0.0, 0.0),
+			brush_offset: None,
 			rotation: 0.0,
 			scale: 1.0,
 			saturation: 1.0,

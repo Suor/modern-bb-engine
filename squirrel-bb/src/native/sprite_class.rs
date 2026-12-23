@@ -64,7 +64,7 @@ pub(crate) trait SpriteState {
 	/// Show `brush` (a known brush, or `""` for none), its frames and turn already set
 	/// up for it.
 	fn store_brush(&mut self, sprites: &Sprites, brush: String);
-	/// `setOffset`: from where it's anchored, in world units with y up.
+	/// `setOffset`, with y up.
 	fn set_offset(&mut self, x: f64, y: f64);
 	fn num(&self, n: Num) -> f64;
 	fn set_num(&mut self, n: Num, v: f64);

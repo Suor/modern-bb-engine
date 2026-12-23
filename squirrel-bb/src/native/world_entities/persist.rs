@@ -98,6 +98,7 @@ fn read_sprite(r: &mut SaveReader, owner: super::Owner) -> Result<SpriteData, St
 		visible: r.bool()?,
 		ignore_ambient: r.bool()?,
 		offset: (r.f64()?, r.f64()?),
+		brush_offset: None,
 		flipped: r.bool()?,
 		scaling: r.bool()?,
 		colorization: r.bool()?,

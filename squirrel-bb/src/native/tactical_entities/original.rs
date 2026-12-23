@@ -40,6 +40,7 @@ fn apply_sprite(s: &mut UnitSpriteData, entry: &SpriteEntry, sprites: &Sprites) 
 	s.rotation = saved.rotation.into();
 	s.saturation = saved.saturation.into();
 	s.offset = (entry.offset.0.into(), entry.offset.1.into());
+	s.brush_offset = None;
 	s.brush_bits = saved.flags & BRUSH_BITS;
 }
 

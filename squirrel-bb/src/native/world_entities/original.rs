@@ -45,6 +45,7 @@ fn apply_sprite(s: &mut SpriteData, entry: &SpriteEntry, sprites: &Sprites) {
 	s.scale = saved.scale.into();
 	s.rotation = saved.rotation;
 	s.offset = (entry.offset.0.into(), entry.offset.1.into());
+	s.brush_offset = None;
 	s.brush_bits = saved.flags & BRUSH_BITS;
 }
 

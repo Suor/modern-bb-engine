@@ -530,6 +530,7 @@ mod tests {
 				scale: 1.0,
 				visible: true,
 				offset: (0.0, 0.0),
+				brush_offset: None,
 				flipped: false,
 				rotation: 0.0,
 				ignore_ambient: false,

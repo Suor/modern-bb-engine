@@ -61,17 +61,18 @@ fn a_webknechts_corpse_twitches() {
 	for _ in 0..120 {
 		harness::run_frame(&engine, 1000.0 / 60.0).unwrap();
 	}
-	let corpse: Vec<(String, (f32, f32))> = engine
+	let corpse: Vec<(String, Option<(f32, f32)>)> = engine
 		.tactical_scene()
 		.tiles
 		.iter()
 		.flat_map(|t| &t.details)
 		.filter(|d| d.brush.starts_with("bust_spider_") && d.brush.ends_with("_dead"))
-		.map(|d| (d.brush.clone(), d.offset))
+		.map(|d| (d.brush.clone(), d.brush_offset))
 		.collect();
 	assert_eq!(corpse.len(), 2, "the body and the head: {corpse:?}");
 	// It last set them 30 up, plus up to half a unit of its random twitch.
-	for (brush, (x, y)) in &corpse {
+	for (brush, offset) in &corpse {
+		let (x, y) = offset.expect("set by the twitch");
 		assert!(x.abs() <= 0.5 && (y - 30.0).abs() <= 1.0, "{brush} twitched to ({x}, {y})");
 	}
 }

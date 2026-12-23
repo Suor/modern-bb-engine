@@ -204,8 +204,8 @@ pub fn portrait_quads(portrait: &ScenePortrait, hidden: &[String], sprites: &Spr
 			}),
 			PortraitKind::World => {
 				let look = Look { alpha: f32::from(alpha), ..look };
-				let offset = [sprite.offset.0, sprite.offset.1];
-				sprite_quad(sprites, &sprite.brush, 0, [0.0, 0.0], offset, look).map(|(texture, _, quad)| (texture, quad))
+				let at = [sprite.offset.0 * look.scale, sprite.offset.1 * look.scale];
+				sprite_quad(sprites, &sprite.brush, 0, at, sprite.brush_offset, look).map(|(texture, _, quad)| (texture, quad))
 			}
 		};
 		let Some((texture, quad)) = placed else {
