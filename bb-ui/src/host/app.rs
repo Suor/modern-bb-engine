@@ -65,7 +65,9 @@ const SWITCHES: &[(&str, Option<&str>)] = &[
 	("in-process-gpu", None),
 	("no-zygote", None),
 	("enable-features", Some("NetworkServiceInProcess2")),
-	("disable-features", Some("SpareRendererForSitePerProcess")),
+	// With fractional scaling on, Chromium on Wayland paints the page at scale 1, whatever
+	// `screen_info` says.
+	("disable-features", Some("SpareRendererForSitePerProcess,WaylandFractionalScaleV1")),
 ];
 
 /// What Chromium's GPU side keeps of the page's pictures (`--force-gpu-mem-discardable-limit-mb`):
