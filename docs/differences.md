@@ -27,6 +27,9 @@ No mod can rely on the original's behaviour in these cases.
 | `Tactical.getTileSquare` off the battle map | Crashes; vanilla's road builder can reach it (rarely) | Gives the nearest tile on the map and logs a warning | No |
 | Reading a world tile's `Properties`, a brush's `ID` | Crashes | Raises a script error ("does not exist") | Only mods that crash the original |
 | A brush object used after its sprite is gone | Crashes | Still holds its `Name` and `TextureName` | Only mods that crash the original |
+| A tile or a path kept past its map: a battle's in a later battle, a world's after another campaign loads | A pointer into freed memory: some tile of the new map, which one is up to the memory, or garbage, or a crash ([more](VANILLA_WEIRDNESS.md#w1-a-tile-kept-from-an-earlier-battle-is-another-tile-of-this-one)) | Raises a script error saying the map is gone | Yes: a mod that keeps one by mistake seems to work in the original |
+| A bro or enemy killed by a free attack as he moves away, when the attack answers false | Crashes | He goes nowhere, and no more of his movement hooks run | Only mods that crash the original |
+| `createColor` of an empty string or a broken `#` one | A random colour from uninitialized memory | Transparent black | Only broken mods |
 | Reading from a save stream that is being written (or the reverse) | Returns garbage; `beginRead` hangs the game | Raises a script error | Only broken mods |
 | `self()` / `base()` on a script object | `base()` crashes, and so does using what `self()` returns | The object itself / its parent class level | Only mods that crash the original |
 | A script containing `base++` | Crashes while compiling | A compile error | Only broken mods |

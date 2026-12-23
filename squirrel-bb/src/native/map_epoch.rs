@@ -5,8 +5,10 @@
 //! scripts still hold from before points into a map that no longer exists: its indices may
 //! be past the new map's end, or name whatever tile now sits there.
 //!
-//! The original keeps raw pointers into the tiles it frees, so it has nothing to match
-//! here; we refuse instead. Each map has an epoch, moved on whenever its tiles are
+//! The original keeps raw pointers into the tiles it frees. The next map is allocated over
+//! them, so a handle kept there reads as some tile of the new map, with no error; which one
+//! is up to the heap, and some read garbage (`docs/VANILLA_WEIRDNESS.md`, W1). There is
+//! nothing to match; we refuse instead. Each map has an epoch, moved on whenever its tiles are
 //! replaced, and each handle carries the epoch it was made in. A native given a handle
 //! from another epoch raises a script error saying so, and never indexes with it: one
 //! integer compare per use.
