@@ -37,4 +37,17 @@ garbage, or crash the game.
 tile learns of it (`squirrel-bb/src/native/map_epoch.rs`). The same for the world's tiles
 and paths.
 
-**Who does it:** Background Bonuses 1.16.1, its druid and drifter (`StartTile`).
+**Who does it:** Background Bonuses 1.16.1, its druid (`StartTile`).
+
+## W2. The save stream writes 0 for what isn't a number, and nothing complains
+
+`writeU8` to `writeF32` given a table, null, a bool, a string or any other value write 0
+(probed 2026-12-24, `campaign/save_number_types`). `World.getEntityByID` and
+`Tactical.getEntityByID` given one answer null.
+
+**Vanilla leans on it.** `confront_warlord`, `raid_caravan`, `root_out_undead`,
+`find_artifact`, `slave_uprising`, `free_greenskin_prisoners`, `barbarian_king` and
+`decisive_battle` do `UnitsSpawned.push(party)` where the list holds IDs. A save then has a
+0 there, and the contract's next update drops the party from the list as one that is gone.
+
+**bb:** the same, with a warning in the log for a write.
