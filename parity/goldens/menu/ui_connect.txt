@@ -1,0 +1,5 @@
+# captured 2026-12-23 from Battle Brothers 1.5.2.3 (vanilla + zzz_bbtales_runner.zip, parity_menu_script_load_errors.zip)
+PROBE connect a table = string instance
+PROBE connect an instance = string instance
+PROBE connect a module to a table = string instance
+PROBE connect a module to an instance = string instance

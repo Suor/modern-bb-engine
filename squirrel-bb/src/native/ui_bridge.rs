@@ -195,6 +195,17 @@ fn disconnect_handle(vm: &SQVM, h: &JsHandle) {
 	}
 }
 
+/// The script's side of a connection, whose methods the page calls: a table, or a class
+/// instance.
+struct Receiver(SqStrongRef);
+
+impl FromArg for Receiver {
+	const MASK: &'static str = "t|x";
+	fn from_arg(_vm: &SQVM, value: SqStrongRef) -> Result<Self, String> {
+		Ok(Receiver(value))
+	}
+}
+
 /// The data of `JSHandle.asyncCall`/`call`: plain data, what the UI's JSON can hold, at
 /// every depth (`SqStrongRef::plain_data_problem`): `null`, numbers, bools, strings, and
 /// tables with string keys and arrays of those. A table entry holding anything else is left
@@ -239,10 +250,10 @@ impl UiBridge {
 			.method("disconnect", |h: &mut JsHandle, vm: &SQVM| disconnect_handle(vm, h))
 			.method(
 				"connectToModule",
-				|h: &mut JsHandle, vm: &SQVM, module_id: String, obj: SqTable| -> SqStrongRef {
+				|h: &mut JsHandle, vm: &SQVM, module_id: String, obj: Receiver| -> SqStrongRef {
 					let (id, frontend, class) = {
 						let mut st = h.state.borrow_mut();
-						let (id, frontend) = st.connect(&h.screen, Some(&module_id), obj.to_strong());
+						let (id, frontend) = st.connect(&h.screen, Some(&module_id), obj.0);
 						(
 							id,
 							frontend,
@@ -271,8 +282,8 @@ impl UiBridge {
 			let state = self.state.clone();
 			let class = class.clone();
 			vm.make_closure(
-				move |vm: &SQVM, screen: String, obj: SqTable| -> SqStrongRef {
-					let (id, frontend) = state.borrow_mut().connect(&screen, None, obj.to_strong());
+				move |vm: &SQVM, screen: String, obj: Receiver| -> SqStrongRef {
+					let (id, frontend) = state.borrow_mut().connect(&screen, None, obj.0);
 					let handle = class.instantiate(
 						vm,
 						JsHandle {

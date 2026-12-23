@@ -147,3 +147,37 @@ fn a_handle_disconnects_itself() {
 
 	bridge.clear();
 }
+
+/// A class instance connects as a table does (a mod's connection made with `class`), and
+/// answers the page's calls.
+#[test]
+fn an_instance_connects() {
+	let mut vm = SQVM::new(1 << 16);
+	install_natives(&mut vm);
+	let bridge = UiBridge::new();
+	bridge.install(&mut vm);
+
+	vm.run_script(
+		r#"
+		::heard <- [];
+		local Side = class {
+			name = null;
+			constructor( _name ) { this.name = _name; }
+			function onX( _v ) { ::heard.push(this.name + _v); }
+		};
+		local h = this.UI.connect("MyScreen", Side("screen"));
+		h.connectToModule("MyModule", Side("module"));
+		"#,
+		"ui_bridge_instance",
+	)
+	.expect("an instance connects to a screen and to a module");
+
+	for module in [None, Some("MyModule")] {
+		let receiver = bridge.receiver("MyScreen", module).expect("connected");
+		receiver.call_method(&vm, "onX", (1i64,)).expect("the instance's method runs");
+	}
+	vm.run_script(r#"::said <- ::heard[0] + " " + ::heard[1];"#, "ui_bridge_heard").unwrap();
+	assert_eq!(SqTable::root(&vm).get::<String>("said").as_deref(), Some("screen1 module1"));
+
+	bridge.clear();
+}
