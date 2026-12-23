@@ -12,6 +12,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
 
+use crate::bleed::bleed;
 use crate::frames::{LEVELS, Region, TexelRect, cut_levels};
 use crate::mips::mip_levels;
 use crate::loader::{FileSource, load_image};
@@ -26,6 +27,8 @@ pub struct FrameRequest {
 	pub frames: Arc<[TexelRect]>,
 	/// The frames wanted now.
 	pub wanted: Vec<TexelRect>,
+	/// Whether its transparent texels take the colours near them ([`crate::bleed`]).
+	pub bleed: bool,
 }
 
 /// A frame loaded: its rectangle in the atlas, its region, and the region's first mip
@@ -283,7 +286,7 @@ fn build_if_missing(source: &dyn FileSource, cache: &SheetCache, sheets: &Sheets
 	built
 }
 
-/// The sheet's key: the atlas's identity in the game's files and its frames.
+/// The sheet's key: the atlas's identity in the game's files, its frames and its bleed.
 fn key(source: &dyn FileSource, request: &FrameRequest) -> Option<String> {
 	let identity = source.identity(&request.atlas)?;
 	let mut frames = Vec::with_capacity(request.frames.len() * 16);
@@ -292,7 +295,7 @@ fn key(source: &dyn FileSource, request: &FrameRequest) -> Option<String> {
 			frames.extend_from_slice(&v.to_le_bytes());
 		}
 	}
-	Some(format!("{}|{identity}|{:016x}", request.atlas, fnv1a(&frames)))
+	Some(format!("{}|{identity}|{:016x}|{}", request.atlas, fnv1a(&frames), request.bleed))
 }
 
 fn load(source: &dyn FileSource, cache: Option<&SheetCache>, sheets: &Sheets, request: &FrameRequest) -> Result<Vec<LoadedFrame>, String> {
@@ -325,7 +328,11 @@ fn load(source: &dyn FileSource, cache: Option<&SheetCache>, sheets: &Sheets, re
 /// `request`'s frames cut from its atlas, decoded; with a cache, every frame's region
 /// kept there as the sheet for `key`.
 fn cut_from_atlas(source: &dyn FileSource, cache: Option<(&SheetCache, &String)>, request: &FrameRequest) -> Result<Vec<LoadedFrame>, String> {
-	let chain = mip_levels(&load_image(source, &request.atlas)?, LEVELS);
+	let mut atlas = load_image(source, &request.atlas)?;
+	if request.bleed {
+		bleed(&mut atlas);
+	}
+	let chain = mip_levels(&atlas, LEVELS);
 	let regions: HashMap<TexelRect, (Region, Vec<Image>)> = request
 		.frames
 		.iter()
@@ -416,6 +423,7 @@ mod tests {
 		let request = |wanted: Vec<TexelRect>| FrameRequest {
 			atlas: "gfx/a.png".into(),
 			frames: frames.clone(),
+			bleed: false,
 			wanted,
 		};
 		// A warm-up: the sheet is filled, nothing is sent back.
@@ -448,6 +456,7 @@ mod tests {
 			loader.request(FrameRequest {
 				atlas: "gfx/a.png".into(),
 				frames: frames.clone(),
+				bleed: false,
 				wanted: vec![frames[i % 2]],
 			});
 		}
@@ -471,6 +480,7 @@ mod tests {
 		let request = || FrameRequest {
 			atlas: "gfx/a.png".into(),
 			frames: frames.clone(),
+			bleed: false,
 			wanted: Vec::new(),
 		};
 		let cache = SheetCache::at(&dir);
@@ -501,6 +511,7 @@ mod tests {
 		let request = |atlas: &str| FrameRequest {
 			atlas: atlas.into(),
 			frames: Arc::new([]),
+			bleed: false,
 			wanted: Vec::new(),
 		};
 		let mut jobs = Jobs {
@@ -533,6 +544,7 @@ mod tests {
 			loader.request(FrameRequest {
 				atlas: "gfx/a.png".into(),
 				frames: frames.clone(),
+				bleed: false,
 				wanted: vec![frames[0]],
 			});
 			assert!(wait(&loader).1.is_ok());
@@ -541,6 +553,7 @@ mod tests {
 		loader.request(FrameRequest {
 			atlas: "gfx/missing.png".into(),
 			frames: frames.clone(),
+			bleed: false,
 			wanted: vec![frames[0]],
 		});
 		assert!(wait(&loader).1.is_err());

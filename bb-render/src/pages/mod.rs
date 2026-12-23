@@ -44,7 +44,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use bb_assets::frames::{LEVELS, Region, TexelRect, animations, atlas_frames};
-use bb_assets::{FileSource, FrameLoader, FrameRequest, LoadedFrame, SheetCache, SpriteRegistry};
+use bb_assets::{FileSource, FrameLoader, FrameRequest, LoadedFrame, SheetCache, SheetHeader, SpriteRegistry};
 
 use self::alloc::{PageAlloc, Place};
 use self::when::PackWhen;
@@ -69,6 +69,7 @@ const ASK_CHUNK: usize = 8;
 /// An atlas's frames.
 struct AtlasFrames {
 	size: (u32, u32),
+	bleed: bool,
 	frames: Arc<[TexelRect]>,
 	set: HashSet<TexelRect>,
 	/// An animated sprite's frames, from each of them (see `bb_assets::frames::animations`).
@@ -277,6 +278,7 @@ impl FramePages {
 			self.loader.request(FrameRequest {
 				atlas: atlas.to_string(),
 				frames: index.frames.clone(),
+				bleed: index.bleed,
 				wanted: Vec::new(),
 			});
 		}
@@ -289,22 +291,23 @@ impl FramePages {
 			return;
 		}
 		self.indexed = registry.sheets().len();
-		let sizes: HashMap<String, (u32, u32)> = registry
+		let headers: HashMap<String, SheetHeader> = registry
 			.sheets()
 			.iter()
-			.map(|s| (s.sheet.texture.clone(), (u32::from(s.sheet.header.width), u32::from(s.sheet.header.height))))
+			.map(|s| (s.sheet.texture.clone(), s.sheet.header.clone()))
 			.collect();
 		let mut animations = animations(registry);
 		self.atlases = atlas_frames(registry)
 			.into_iter()
 			.filter_map(|(path, frames)| {
-				let size = *sizes.get(&path)?;
+				let header = headers.get(&path)?;
 				let set = frames.iter().copied().collect();
 				let animations = animations.remove(&path).unwrap_or_default();
 				Some((
 					path,
 					AtlasFrames {
-						size,
+						size: (header.width.into(), header.height.into()),
+						bleed: header.bleeds(),
 						frames: frames.into(),
 						set,
 						animations,
@@ -321,6 +324,7 @@ impl FramePages {
 				.map(|(atlas, index)| FrameRequest {
 					atlas: atlas.clone(),
 					frames: index.frames.clone(),
+					bleed: index.bleed,
 					wanted: Vec::new(),
 				})
 				.collect();
@@ -414,6 +418,7 @@ impl FramePages {
 				self.loader.request(FrameRequest {
 					atlas: atlas.clone(),
 					frames: index.frames.clone(),
+					bleed: index.bleed,
 					wanted: chunk.to_vec(),
 				});
 			}
@@ -438,6 +443,7 @@ impl FramePages {
 			let request = FrameRequest {
 				atlas: atlas.clone(),
 				frames: index.frames.clone(),
+				bleed: index.bleed,
 				wanted,
 			};
 			let loaded = self.loader.load_now(&*self.source, self.cache.as_ref(), &request);

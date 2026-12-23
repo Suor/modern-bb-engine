@@ -58,8 +58,9 @@ pub struct SheetHeader {
 	/// Byte flags. When the original binds the atlas it copies seven of them into the
 	/// texture's flag word: byte 1 → `0x1`, 2 → `0x400`, 3 → `0x800`, 4 → `0x2`,
 	/// 6 → `0x1000`, 7 → `0x4`, 9 → `0x2000`. Byte 5 set clears sprite flag `0x2`.
-	/// Bytes 0, 8, 10 and 11 aren't read there; byte 0 is 1 on most sheets and 2, 6,
-	/// 8 or 40 on the UI, terrain, tile and decal sheets.
+	/// Texture flag `0x2` is [`SheetHeader::bleeds`]. Bytes 0, 8, 10 and 11 aren't read
+	/// there; byte 0 is 1 on most sheets and 2, 6, 8 or 40 on the UI, terrain, tile and
+	/// decal sheets.
 	pub flags: [u8; 12],
 	/// The sprite count as stored. The original reads only its low 16 bits.
 	pub sprite_count: u32,
@@ -69,6 +70,13 @@ pub struct SheetHeader {
 	/// terrain, transition, world-tile and world-decal sheets. 1000 is OpenGL's default
 	/// `GL_TEXTURE_MAX_LEVEL`, so this is probably the highest mip level used.
 	pub max_level: i32,
+}
+
+impl SheetHeader {
+	/// Whether its transparent texels take the colours near them (`bleed`).
+	pub fn bleeds(&self) -> bool {
+		self.flags[4] != 0
+	}
 }
 
 /// One named sprite: its size, anchor offset and animation frames.

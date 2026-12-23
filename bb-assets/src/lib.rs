@@ -24,6 +24,8 @@ mod load_order;
 #[cfg(feature = "images")]
 mod loader;
 #[cfg(feature = "images")]
+pub mod bleed;
+#[cfg(feature = "images")]
 pub mod cache_dir;
 #[cfg(feature = "images")]
 mod frame_loader;
