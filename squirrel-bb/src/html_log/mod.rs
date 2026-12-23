@@ -16,7 +16,7 @@ pub mod value;
 mod writer;
 
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 pub use format::Class;
@@ -72,6 +72,11 @@ pub fn close() {
 /// Whether a log is open.
 pub fn is_open() -> bool {
 	LOG.lock().unwrap_or_else(|e| e.into_inner()).is_some()
+}
+
+/// Where the open log is written.
+pub fn path() -> Option<PathBuf> {
+	LOG.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|log| log.path().to_path_buf())
 }
 
 /// Write a row: `tag` is who logged it (the original's: `SQ` for the scripts' log

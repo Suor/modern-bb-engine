@@ -13,7 +13,8 @@
 //! the install folder; we read only the data folder (user, 2026-11-01), so
 //! `coui://data/<path>` and `coui://<path>` are both the data folder's `<path>`. A query
 //! (`?reload=…`) is ignored. (Chromium lowercases the first segment, the URL host; no
-//! UI file uses an uppercase one.)
+//! UI file uses an uppercase one.) Last, `coui://log.html` is the session's log, which
+//! mods' pages read in the original too.
 //!
 //! [`UiFiles`] is `Send + Sync`: the browser serves `coui://` requests on its own
 //! threads, never waiting on the game thread.
@@ -94,7 +95,9 @@ impl UiFiles {
 				return archive.read_or_report(&path);
 			}
 		}
-		self.read_loose(&path)
+		self.read_loose(&path).or_else(|| {
+			(path == "log.html").then(squirrel_bb::html_log::path)?.and_then(|log| std::fs::read(log).ok())
+		})
 	}
 
 	/// A loose file in the data folder, matching each segment case-insensitively if the
@@ -267,6 +270,19 @@ mod tests {
 		assert_eq!(files.read("outside.txt"), None, "the install folder isn't read");
 		assert_eq!(files.read("data/../outside.txt"), None);
 		std::fs::remove_dir_all(game).unwrap();
+	}
+
+	#[test]
+	fn log_html_is_the_session_log() {
+		let dir = std::env::temp_dir().join(format!("bb-coui-log-{}", std::process::id()));
+		std::fs::create_dir_all(&dir).unwrap();
+		let files = super::UiFiles::open(&[], Some(dir.join("data"))).unwrap();
+		assert_eq!(files.read("log.html"), None, "no log is open");
+		squirrel_bb::html_log::open(&dir.join("session.html"), "a log").unwrap();
+		let log = files.read("log.html").map(|log| String::from_utf8(log).unwrap());
+		squirrel_bb::html_log::close();
+		assert_eq!(log, Some(squirrel_bb::html_log::format::header("a log")));
+		std::fs::remove_dir_all(dir).unwrap();
 	}
 
 	/// What a page can ask for with escapes (`%5C` is `\`, `%3A` is `:`): on Windows a

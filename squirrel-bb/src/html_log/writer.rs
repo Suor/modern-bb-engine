@@ -2,7 +2,7 @@
 
 use std::fs::File;
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::anonymise::Anonymiser;
 use super::format;
@@ -14,6 +14,7 @@ use super::format;
 /// placeholder ([`anonymise`](super::anonymise)).
 pub struct HtmlLog {
 	file: File,
+	path: PathBuf,
 	anonymiser: Anonymiser,
 }
 
@@ -23,7 +24,12 @@ impl HtmlLog {
 	pub fn create(path: &Path, title: &str) -> io::Result<HtmlLog> {
 		let mut file = File::create(path)?;
 		file.write_all(format::header(title).as_bytes())?;
-		Ok(HtmlLog { file, anonymiser: Anonymiser::for_this_user() })
+		Ok(HtmlLog { file, path: path.to_path_buf(), anonymiser: Anonymiser::for_this_user() })
+	}
+
+	/// Where the log is written.
+	pub fn path(&self) -> &Path {
+		&self.path
 	}
 
 	/// Write `bytes` (whole rows) to the file, the hidden folders as their placeholders.
