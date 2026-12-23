@@ -690,7 +690,8 @@ mods doing the same keep working:
 | the tactical navigator settings' `HeatCost` | a float (truncated) |
 | the save streams' `writeU8` … `writeI32` | a float (truncated as the original does) |
 | the save streams' `writeString`, `writeBool` | any value, converted as the original converts it (`tostring` text, `null` as `"(null : 0x00000000)"`; truth), with a warning in the log naming its type: vanilla's flags save any value that isn't a number or bool with `writeString` |
-| `Tactical.getEntityByID`, `World.getEntityByID` | `null` (no entity) |
+| the save streams' `writeU8` … `writeF32` | any value but a number, written as 0 as the original writes it, with a warning: vanilla's contracts save a party where its ID belongs |
+| `Tactical.getEntityByID`, `World.getEntityByID` | any value but a number (no entity) |
 | `Math.min`, `Math.max` | any value, read as the original reads it (the first as the second's value, the second as a large number), with a warning in the log naming its type: Legends' `getRosterTierCombat` passes `null` |
 
 A mod that passes the right types works the same on both engines; nothing needs to check

@@ -37,7 +37,8 @@ garbage, or crash the game.
 tile learns of it (`squirrel-bb/src/native/map_epoch.rs`). The same for the world's tiles
 and paths.
 
-**Who does it:** Background Bonuses 1.16.1, its druid (`StartTile`).
+**Who does it:** Background Bonuses 1.16.1, its druid (`StartTile`): the next battle hangs here
+at its start. A mod must forget the tile in `onCombatFinished`.
 
 ## W2. The save stream writes 0 for what isn't a number, and nothing complains
 
