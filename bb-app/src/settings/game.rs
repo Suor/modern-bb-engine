@@ -7,15 +7,15 @@ use squirrel_bb::{GAMEPLAY_SETTINGS, GameSettings, SOUND_VOLUMES};
 
 use super::file::SettingsText;
 
-const HARDWARE_CURSOR: &str = "controls.hardware_cursor";
-const DRAG_SCROLLING: &str = "controls.drag_scrolling";
-const HARDWARE_SOUND: &str = "audio.hardware_sound";
+pub const HARDWARE_CURSOR: &str = "controls.hardware_cursor";
+pub const DRAG_SCROLLING: &str = "controls.drag_scrolling";
+pub const HARDWARE_SOUND: &str = "audio.hardware_sound";
 
-fn gameplay_key(name: &str) -> String {
+pub fn gameplay_key(name: &str) -> String {
 	format!("gameplay.{name}")
 }
 
-fn volume_key(name: &str) -> String {
+pub fn volume_key(name: &str) -> String {
 	format!("audio.{name}_volume")
 }
 

@@ -1,7 +1,7 @@
 //! Where the settings file lives on each system: the per-user configuration folder
 //! (`%APPDATA%` on Windows, `~/Library/Application Support` on macOS, the XDG config
-//! folder elsewhere), in a folder of our own. The original's `config.cfg` is never
-//! touched.
+//! folder elsewhere), in a folder of our own. The original's `config.cfg` is only
+//! read ([`super::original`]).
 
 use std::path::PathBuf;
 

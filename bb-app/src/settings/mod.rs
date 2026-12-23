@@ -3,7 +3,8 @@
 //! the system's configuration folder ([`dir`]), never the original's, with the video
 //! mode under `video.*` ([`video`]), what else the original keeps (gameplay, controls,
 //! sound) under `gameplay.*`, `controls.*` and `audio.*` ([`game`]), and room for
-//! engine-only options beside them.
+//! engine-only options beside them. What our file leaves out of these is as the player
+//! set it in the original ([`original`]).
 //!
 //! The player may write the file too, so it is read in the encodings their tools
 //! write ([`encoding`]). A file that still can't be read is never written over: the
@@ -16,6 +17,7 @@ pub mod dir;
 pub mod encoding;
 pub mod file;
 pub mod game;
+pub mod original;
 pub mod video;
 
 use std::io::Write;
@@ -41,6 +43,8 @@ pub const UNREADABLE: &str = ".unreadable";
 pub struct Settings {
 	path: Option<PathBuf>,
 	text: SettingsText,
+	/// The original's settings ([`Settings::fall_back_on`]).
+	original: SettingsText,
 	/// Why the file there couldn't be read, if it couldn't.
 	unreadable: Option<String>,
 }
@@ -79,7 +83,12 @@ impl Settings {
 			Some(Read::Unreadable(why)) => (SettingsText::default(), Some(why)),
 			Some(Read::Missing) | None => (SettingsText::default(), None),
 		};
-		Settings { path, text, unreadable }
+		Settings {
+			path,
+			text,
+			original: SettingsText::default(),
+			unreadable,
+		}
 	}
 
 	/// What to tell the player when the file is there but couldn't be read, so none of
@@ -101,19 +110,27 @@ impl Settings {
 		))
 	}
 
+	/// Take what our file leaves out from the original's `config.cfg` in `folder`, if
+	/// there's one bb can read.
+	pub fn fall_back_on(&mut self, folder: &Path) {
+		let config = std::fs::read(folder.join("config.cfg")).ok();
+		self.original = config.and_then(|bytes| original::parse(&bytes)).unwrap_or_default();
+	}
+
 	pub fn path(&self) -> Option<&Path> {
 		self.path.as_deref()
 	}
 
-	/// The video mode to start in, with what the file leaves out from `start`.
+	/// The video mode to start in, with what the file leaves out from the original's
+	/// settings, then `start`.
 	pub fn video_mode(&self, start: VideoMode) -> VideoMode {
-		video::read(&self.text, start)
+		video::read(&self.text, video::read(&self.original, start))
 	}
 
 	/// The gameplay, control and sound settings to start with; what the file leaves out
-	/// is a fresh install's.
+	/// is the original's, or a fresh install's.
 	pub fn game_settings(&self) -> GameSettings {
-		game::read(&self.text, GameSettings::FRESH_INSTALL)
+		game::read(&self.text, game::read(&self.original, GameSettings::FRESH_INSTALL))
 	}
 
 	/// The GPU memory for textures, in MiB (`render.texture_budget_mib`), if the file
@@ -311,6 +328,25 @@ mod tests {
 		Settings::load(Some(path.clone())).keep_chosen_data_dir(chosen).expect("save");
 		assert_eq!(Settings::load(Some(path.clone())).chosen_data_dir().as_deref(), Some(chosen));
 		assert!(Settings::load(Some(path)).retina_world(), "the rest kept");
+		let _ = std::fs::remove_dir_all(dir);
+	}
+
+	#[test]
+	fn what_the_file_leaves_out_is_as_set_in_the_original() {
+		let dir = test_dir("original");
+		let path = dir.join(FILE_NAME);
+		let config = original::tests::config();
+		std::fs::write(dir.join("config.cfg"), &config).expect("write");
+		std::fs::write(&path, "video.ui_scale = 1.5\ngameplay.AutoLoot = false\n").expect("write");
+		let mut settings = Settings::load(Some(path));
+		settings.fall_back_on(&dir);
+		let mode = settings.video_mode(VideoMode::DEFAULT);
+		assert_eq!((mode.ui_scale, mode.scene_scale), (1.5, 1.3));
+		let game = settings.game_settings();
+		assert_eq!((game.gameplay("AutoLoot"), game.gameplay("RestoreEquipment")), (Some(false), Some(true)));
+		assert_eq!(std::fs::read(dir.join("config.cfg")).expect("read"), config, "the original's stays");
+		settings.fall_back_on(&dir.join("none"));
+		assert_eq!(settings.game_settings().gameplay("RestoreEquipment"), Some(false));
 		let _ = std::fs::remove_dir_all(dir);
 	}
 

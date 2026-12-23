@@ -338,6 +338,13 @@ fn main() -> ExitCode {
 			// `--data` or `BB_DATA_DIR`: neither is a double-clicking player's.
 			Err(bad @ NotFound::BadOverride(_)) => return Err(Failure::Arguments(bad.to_string())),
 		};
+		// A file named by hand is the whole of the settings.
+		if options.settings.is_none()
+			&& let Ok(saves) = bb_app::saves::original::savegames_dir(&options.data_dir)
+			&& let Some(folder) = saves.parent()
+		{
+			settings.fall_back_on(folder);
+		}
 		data_dir = Some(options.data_dir.clone());
 		options.saves = bb_app::saves::choose_for(options.saves.take(), &settings, &options.data_dir).map(|c| c.dir);
 		// One bb at a time on a saves folder, held until bb ends, taken before CEF starts.

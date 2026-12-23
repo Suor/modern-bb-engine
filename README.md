@@ -92,9 +92,9 @@ already running.
 
 ### Where things are
 
-`bb` keeps its settings and logs in folders of its own, `battle-brothers-modern`. It
-never reads or changes the original's `config.cfg` or `log.html`, so its video, sound
-and control settings start fresh.
+`bb` keeps its settings and logs in folders of its own, `battle-brothers-modern`. Until
+its settings file has a setting, the original's `config.cfg` gives it: the video, sound,
+control and gameplay options you set there. `bb` never changes that file.
 
 | | Settings file | Logs | The saves when not in the original's folder |
 | --- | --- | --- | --- |
