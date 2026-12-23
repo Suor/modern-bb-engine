@@ -617,8 +617,16 @@ impl Game {
 			let scene_span = bb_render::frame_timing::span("battle scene");
 			let scene = engine.tactical_scene();
 			drop(scene_span);
+			let view = WorldView {
+				center: [scene.camera.pos.0 as f32, scene.camera.pos.1 as f32],
+				zoom: world_fit / scene.camera.zoom as f32,
+				fit: world_fit,
+				width: world_width,
+				height: world_height,
+			}
+			.on_whole_units();
 			Under::Battle {
-				view: ([scene.camera.pos.0 as f32, scene.camera.pos.1 as f32], world_fit / scene.camera.zoom as f32),
+				view: (view.center, view.zoom),
 				scene: Box::new(scene),
 				fit: world_fit,
 				depth_of_field,
@@ -635,7 +643,8 @@ impl Game {
 				fit: world_fit,
 				width: world_width,
 				height: world_height,
-			};
+			}
+			.on_whole_units();
 			// The map's terrain and details are kept by the renderer (built again when
 			// the map's generation changes, edited as details are spawned and removed,
 			// the details changed redrawn); the scene is the rest, without its tiles,

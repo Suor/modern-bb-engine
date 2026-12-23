@@ -75,6 +75,12 @@ pub struct WorldView {
 }
 
 impl WorldView {
+	/// Its centre on a whole world unit, where the original draws from at any zoom
+	/// (measured): between them, a picture at its own size blurs.
+	pub fn on_whole_units(self) -> WorldView {
+		WorldView { center: self.center.map(f32::round), ..self }
+	}
+
 	/// The sprite program's uniforms for this view (neutral ambient light).
 	pub fn uniforms(&self) -> SceneUniforms {
 		SceneUniforms::centered(
@@ -531,6 +537,12 @@ mod tests {
 		let (lo_x, hi_x) = (xs.iter().copied().fold(f32::MAX, f32::min), xs.iter().copied().fold(f32::MIN, f32::max));
 		let (lo_y, hi_y) = (ys.iter().copied().fold(f32::MAX, f32::min), ys.iter().copied().fold(f32::MIN, f32::max));
 		([(lo_x + hi_x) / 2.0, (lo_y + hi_y) / 2.0], hi_x - lo_x)
+	}
+
+	#[test]
+	fn a_view_is_drawn_from_a_whole_unit() {
+		let view = WorldView { center: [10.3, -10.7], zoom: 0.5, fit: 1.0, width: 800, height: 600 };
+		assert_eq!(view.on_whole_units().center, [10.0, -11.0]);
 	}
 
 	#[test]
