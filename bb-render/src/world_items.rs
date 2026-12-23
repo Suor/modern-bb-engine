@@ -232,8 +232,9 @@ pub(crate) fn items<'s>(scene: &'s WorldScene, view: &WorldView, fonts: WorldFon
 		let layer = layer_of(entity);
 		entity.sprites.iter().filter(|s| s.visible && !s.brush.is_empty()).map(move |sprite| {
 			// `setSpriteScaling(name, false)`: the sprite keeps its screen size at any
-			// zoom (the settlement banner), and draws 2000 lower (`0x4e7c5e`).
-			let zoom_scale = if sprite.scaling { 1.0 } else { 1.0 / zoom };
+			// zoom (the settlement banner), and draws 2000 lower (`0x4e7c5e`). Its own scale
+			// doesn't count: the original writes the zoom over it, and saves it so.
+			let scale = if sprite.scaling { sprite.scale as f32 } else { pixel };
 			let key = if sprite.scaling { entity.key } else { entity.key - UNSCALED_SPRITE_KEY };
 			let [_, r, g, b] = sprite.color.to_be_bytes();
 			Item::Sprite {
@@ -242,7 +243,7 @@ pub(crate) fn items<'s>(scene: &'s WorldScene, view: &WorldView, fonts: WorldFon
 				anchor,
 				offset: [sprite.offset.0 as f32, sprite.offset.1 as f32],
 				look: Look {
-					scale: sprite.scale as f32 * zoom_scale,
+					scale,
 					flipped: sprite.flipped,
 					alpha: (sprite.color >> 24) as f32,
 					rotation: sprite.rotation,

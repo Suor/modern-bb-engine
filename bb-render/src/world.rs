@@ -569,7 +569,7 @@ mod tests {
 	#[test]
 	fn a_sprite_that_keeps_its_screen_size_follows_the_fit() {
 		use squirrel_bb::scene::{SceneEntity, SceneSprite};
-		let banner = |scaling| SceneEntity {
+		let banner = |scaling, scale| SceneEntity {
 			id: 1,
 			pos: (0.0, 0.0),
 			shown: true,
@@ -579,7 +579,7 @@ mod tests {
 				name: "banner".into(),
 				brush: "rock".into(),
 				color: 0xffff_ffff,
-				scale: 1.0,
+				scale,
 				visible: true,
 				offset: (0.0, 0.0),
 				flipped: false,
@@ -591,9 +591,9 @@ mod tests {
 			}],
 			labels: Vec::new(),
 		};
-		let width = |scaling, fit: f32| {
+		let width_at = |scaling, scale, fit: f32| {
 			let scene = WorldScene {
-				entities: vec![banner(scaling)],
+				entities: vec![banner(scaling, scale)],
 				..WorldScene::default()
 			};
 			// The camera at zoom 2: fit / 2 frame pixels a world unit.
@@ -606,9 +606,11 @@ mod tests {
 			};
 			middle_and_width(&world_quads(&scene, &registry(), &view, WorldFonts::default()).quads[0]).1
 		};
+		let width = |scaling, fit| width_at(scaling, 1.0, fit);
 		assert_eq!(width(false, 1.0), 4.0, "a screen pixel is 2 world units");
 		assert_eq!(width(false, 2.0), 4.0, "the same at fit 2");
 		assert_eq!(width(true, 2.0), 2.0, "a sprite that scales is its world size");
+		assert_eq!(width_at(false, 8.0, 1.0), 4.0, "the scale the original saved, its camera's zoom, is no part of it");
 	}
 
 	#[test]
