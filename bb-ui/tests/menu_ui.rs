@@ -260,6 +260,7 @@ fn boots_to_the_main_menu_and_opens_new_campaign(data_dir: &Path) -> Result<(), 
 
 	every_paint_shows_its_own_content(&session)?;
 	images_with_nothing_to_show_paint_nothing(&session)?;
+	focus_paints_no_ring(&session)?;
 	faces_are_never_faked(&session)?;
 	text_lays_out_in_whole_pixels(&session)?;
 	discards_give_memory_back(&session)?;
@@ -1225,6 +1226,36 @@ fn images_with_nothing_to_show_paint_nothing(session: &UiSession) -> Result<(), 
 				.all(|(name, paints)| painting.iter().any(|(n, p)| n == name && p == paints)),
 		format!("which images paint: {painting:?}, expected {expected:?}"),
 	)
+}
+
+/// An element a script focuses paints as before, as in Coherent, where Chromium would
+/// draw its focus ring around it. A page's own `:focus` outline still shows.
+fn focus_paints_no_ring(session: &UiSession) -> Result<(), String> {
+	session.eval(
+		"(function () { var card = document.createElement('div'); card.id = 'bb-focus';
+			card.style.cssText = 'position:absolute;left:0;top:0;width:80px;height:80px;'
+				+ 'z-index:99999;background:#000';
+			card.innerHTML = '<style>#bb-focus .own:focus { outline: 2px solid #fff; }</style>'
+				+ '<div tabindex=\"-1\" style=\"position:absolute;left:20px;top:20px;'
+				+ 'width:40px;height:40px;background:#444\"></div>';
+			document.body.appendChild(card); return true; })()",
+	)?;
+	let side = (80.0 * session.host().scale()) as usize;
+	let card = |script: &str| -> Result<Vec<u8>, String> {
+		session.eval(&format!(
+			"(function (box) {{ {script}; return true; }})(document.querySelector('#bb-focus div'))"
+		))?;
+		session.run_frames(0.3)?;
+		let frame = session.host().frame().ok_or("nothing painted")?;
+		let row = frame.width as usize * 4;
+		Ok(frame.bgra.chunks(row).take(side).flat_map(|r| &r[..side * 4]).copied().collect())
+	};
+	let plain = card("box.blur()")?;
+	let focused = card("box.focus()")?;
+	let own = card("box.className = 'own'")?;
+	session.eval("$('#bb-focus').remove(); true")?;
+	ensure(focused == plain, "a focused element paints a focus ring")?;
+	ensure(own != plain, "a page's own focus outline doesn't paint")
 }
 
 /// Each paint shows what the page painted last, with the browser's pooled paint buffers

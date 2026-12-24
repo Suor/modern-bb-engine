@@ -18,11 +18,14 @@
 	// which has a kerning table, is as wide as "A" and "V" apart there, even with
 	// `font-kerning: normal` or `text-rendering: optimizeLegibility` asked for (probed,
 	// `bb-ui/probes/text_rules.js`); Chromium kerns by default.
+	// Nor does it draw a focus ring, though its computed `outline-style` says `auto` (probed,
+	// `bb-ui/probes/focus_ring.js`): mods focus an element under the mouse to get its keys.
 	var BUILT_IN_CSS =
 		':where(input, select, textarea, button) { font: inherit; }\n' +
 		':where(input[type=checkbox], input[type=radio]) { margin: 0; font: 16px "Times New Roman"; }\n' +
 		':where(input[type=range]) { margin: 18px 0; color: #909090; }\n' +
-		':where(:root) { font-synthesis-weight: none; font-synthesis-style: none; font-kerning: none; }\n';
+		':where(:root) { font-synthesis-weight: none; font-synthesis-style: none; font-kerning: none; }\n' +
+		':where(:focus-visible) { outline: none; }\n';
 
 	// The UI scale. Coherent zooms the page: it lays out at the screen size divided by the
 	// scale and is drawn at the screen's resolution, but `devicePixelRatio` stays 1
