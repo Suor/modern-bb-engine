@@ -19,7 +19,9 @@
 //!     under border images) and `probes/centring_rules.js` (the half pixel of centring
 //!     by `auto` margins, at UI scales 1, 1.25 and 1.5);
 //!   * `follows_the_originals_column_widths`: likewise for `probes/column_widths.js`
-//!     (percentages in tables).
+//!     (percentages in tables), `follows_the_originals_percent_heights` for
+//!     `probes/percent_heights.js` (percentages through flex boxes) and
+//!     `follows_the_originals_flex_shrink` for `probes/flex_shrink.js`.
 //!
 //! Skips if there is no Steam install.
 //!
@@ -45,6 +47,8 @@ const TEXT_PROBE: &str = include_str!("../probes/text_rules.js");
 const BORDER_PROBE: &str = include_str!("../probes/border_rules.js");
 const CENTRING_PROBE: &str = include_str!("../probes/centring_rules.js");
 const COLUMN_PROBE: &str = include_str!("../probes/column_widths.js");
+const HEIGHT_PROBE: &str = include_str!("../probes/percent_heights.js");
+const SHRINK_PROBE: &str = include_str!("../probes/flex_shrink.js");
 const FAMILIES_PROBE: &str = include_str!("../probes/font_families.js");
 const TILES_PROBE: &str = include_str!("../probes/background_tiles.js");
 
@@ -372,6 +376,16 @@ fn follows_the_originals_column_widths(session: &UiSession) -> Result<(), String
 	compare_answers(&ours, "column_widths", &["columns"], COLUMN_EXCEPTIONS)
 }
 
+fn follows_the_originals_percent_heights(session: &UiSession) -> Result<(), String> {
+	let ours = later_answers(session, HEIGHT_PROBE)?;
+	compare_answers(&ours, "percent_heights", &["heights"], &[])
+}
+
+fn follows_the_originals_flex_shrink(session: &UiSession) -> Result<(), String> {
+	let ours = later_answers(session, SHRINK_PROBE)?;
+	compare_answers(&ours, "flex_shrink", &["sizes"], &[])
+}
+
 /// The answers of `centring_rules.js` that we don't reproduce: under a zoom, old WebKit
 /// first cuts every zoomed length down to whole screen pixels (a 3px inset is 4 at 1.5,
 /// a 91px box 113 at 1.25) and centres in what is left; Chromium keeps the fractions.
@@ -440,7 +454,7 @@ fn main() -> ExitCode {
 }
 
 fn run_main() -> ExitCode {
-	let checks: [(&str, Check); 10] = [
+	let checks: [(&str, Check); 12] = [
 		(
 			"draws_tiled_backgrounds_as_the_original",
 			draws_tiled_backgrounds_as_the_original,
@@ -469,6 +483,14 @@ fn run_main() -> ExitCode {
 		(
 			"follows_the_originals_column_widths",
 			follows_the_originals_column_widths,
+		),
+		(
+			"follows_the_originals_percent_heights",
+			follows_the_originals_percent_heights,
+		),
+		(
+			"follows_the_originals_flex_shrink",
+			follows_the_originals_flex_shrink,
 		),
 		(
 			"follows_the_originals_font_families",

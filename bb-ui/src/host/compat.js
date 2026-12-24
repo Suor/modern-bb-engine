@@ -20,7 +20,10 @@
 	// `bb-ui/probes/text_rules.js`); Chromium kerns by default.
 	// Nor does it draw a focus ring, though its computed `outline-style` says `auto` (probed,
 	// `bb-ui/probes/focus_ring.js`): mods focus an element under the mouse to get its keys.
+	// A flex item shrinks below its content (probed, `bb-ui/probes/flex_shrink.js`):
+	// `min-width` and `min-height` start at 0, not at Chromium's `auto`.
 	var BUILT_IN_CSS =
+		':where(:not(fieldset)) { min-width: 0; min-height: 0; }\n' +
 		':where(input, select, textarea, button) { font: inherit; }\n' +
 		':where(input[type=checkbox], input[type=radio]) { margin: 0; font: 16px "Times New Roman"; }\n' +
 		':where(input[type=range]) { margin: 18px 0; color: #909090; }\n' +

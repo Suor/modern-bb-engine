@@ -67,3 +67,16 @@ position (`worldToTile`, `getAllEntitiesAtPos`) are tiny floats, a point next to
 
 **Who does it:** Blazing Deserts+ 0.12 spawns a party at `createVec(0, 0)` as a new campaign
 starts, and without this the campaign never began.
+
+## W4. Percentage heights reach through flex boxes, and flex items shrink below their content
+
+The UI's page is in quirks mode: a percentage height below parents with no height of their
+own is a part of the nearest ancestor that has one. The original looks for it through flex
+boxes and their items too (probed 2026-12-24, `bb-ui/probes/percent_heights.js`), where a
+modern browser stops at them and the box collapses. And a flex item there shrinks as far as
+it's told, not only down to its content (`bb-ui/probes/flex_shrink.js`).
+
+**bb:** the same (`bb-ui/src/host/percent_heights.js`, `compat.js`). Only a height that a
+script reads in the very call that built the box is still the browser's own.
+
+**Who does it:** Blazing Deserts+ 0.12, its arena window.
