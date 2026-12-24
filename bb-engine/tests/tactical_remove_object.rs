@@ -113,6 +113,30 @@ fn a_removed_object_is_gone_from_the_map_and_the_battle() {
 	engine.run_script("::__tile <- null; ::__boulder <- null;", "release").expect("release");
 }
 
+/// `spawnObject` on a taken tile spawns nothing and answers `null`; `spawnEntity` there
+/// does place a second entity, as in the original.
+#[test]
+fn an_object_does_not_spawn_on_a_taken_tile() {
+	let Some(engine) = battle() else { return };
+	let out = answers(
+		&engine,
+		"local free = []; \
+		 for (local x = 4; x < 28; x++) for (local y = 4; y < 28; y++) { \
+		   local t = ::Tactical.getTileSquare(x, y); if (t.IsEmpty) free.push(t); } \
+		 local tile = free[0], other = free[1], path = \"entity/tactical/objects/boulder\"; \
+		 local first = tile.spawnObject(path), second = tile.spawnObject(path); \
+		 ::__out <- [second == null, tile.getEntity().getID() == first.getID(), first.getID()]; \
+		 other.spawnObject(path); \
+		 local c = other.Coords, entity = ::Tactical.spawnEntity(\"scripts/\" + path, c.X, c.Y); \
+		 ::__out.push(entity != null && entity.isPlacedOnMap());",
+	);
+	assert_eq!([&out[0], &out[1], &out[3]], ["true", "true", "true"]);
+	let first: i64 = out[2].parse().expect("id");
+	let per_tile = drawn_per_tile(&engine);
+	let there = per_tile.values().find(|ids| ids.contains(&first)).expect("the first is drawn");
+	assert_eq!(there, &vec![first], "only the first is drawn there");
+}
+
 #[test]
 fn the_map_level_buttons_climb_within_the_cameras_range() {
 	let Some(engine) = battle() else { return };

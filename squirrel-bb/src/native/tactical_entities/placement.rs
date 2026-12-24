@@ -270,7 +270,8 @@ pub(super) fn script_path(path: &str) -> String {
 	}
 }
 
-/// What `tile.spawnObject(path)` runs: the same spawn as `Tactical.spawnEntity`.
+/// What `tile.spawnObject(path)` runs on a free tile: the same spawn as
+/// `Tactical.spawnEntity`.
 pub(super) fn object_spawner(m: &Machine) -> ObjectSpawner {
 	let m = m.clone();
 	Rc::new(move |vm: &SQVM, path: &str, tile: usize| -> Result<SqStrongRef, String> {

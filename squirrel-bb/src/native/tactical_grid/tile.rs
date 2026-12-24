@@ -318,10 +318,14 @@ pub(super) fn build_class(vm: &mut SQVM) -> SqClass<TileHandle> {
 		.method("getEntity", |t: &mut TileHandle| -> Result<Option<SqStrongRef>, String> {
 			t.with(member!("getEntity"), |d| d.occupant.as_ref().map(|o| o.0.clone()))
 		})
-		.method("spawnObject", |t: &mut TileHandle, vm: &SQVM, path: String| -> Result<SqStrongRef, String> {
+		// On a taken tile nothing spawns, unlike `Tactical.spawnEntity`.
+		.method("spawnObject", |t: &mut TileHandle, vm: &SQVM, path: String| -> Result<Option<SqStrongRef>, String> {
 			let id = t.id(member!("spawnObject"))?;
+			if t.grid.borrow().tiles[id].occupant.is_some() {
+				return Ok(None);
+			}
 			let spawner = t.grid.borrow().object_spawner.clone().ok_or("spawnObject: no entity host")?;
-			spawner(vm, &path, id)
+			spawner(vm, &path, id).map(Some)
 		})
 		// Whatever stands here leaves the map and the battle (the entity host's
 		// `remove_object`); a map without one only frees the tile.
