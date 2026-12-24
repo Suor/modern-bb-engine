@@ -197,6 +197,23 @@
 		'top', 'right', 'bottom', 'left', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left',
 		'padding-top', 'padding-right', 'padding-bottom', 'padding-left'];
 
+	// Not in tables: Chromium takes a `calc()` width or height of a table's part for `auto`
+	// (as CSS has it) and shares the columns out evenly. So there each keeps its percentage,
+	// by a nested rule of the same specificity. An element displayed as a cell can't be
+	// selected so.
+	function keepTablePercentages(rule) {
+		var kept = ['width', 'height'].filter(function (property) {
+			return /^[\d.]+%$/.test(rule.style.getPropertyValue(property));
+		}).map(function (property) {
+			var priority = rule.style.getPropertyPriority(property);
+			return property + ': ' + rule.style.getPropertyValue(property) +
+				(priority ? ' !' + priority : '');
+		});
+		if (kept.length > 0) {
+			rule.insertRule('&:where(col, colgroup, tr, td, th) { ' + kept.join('; ') + ' }', 0);
+		}
+	}
+
 	function wholePixelPercentages(style) {
 		for (var i = 0; i < BOX_PROPERTIES.length; i++) {
 			var property = BOX_PROPERTIES[i];
@@ -293,6 +310,7 @@
 			} else if (rule.type === CSSRule.STYLE_RULE) {
 				centreLikeCss21(rule.style);
 				centreAcrossLikeOldWebKit(rule.style);
+				keepTablePercentages(rule);
 				wholePixelPercentages(rule.style);
 				bordersUnderImages(rule.style);
 				lighterBlurredShadows(rule.style);

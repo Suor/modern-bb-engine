@@ -1,0 +1,13 @@
+{
+	"columns": {
+		"fixedCols": "45 625 330",
+		"autoCols": "45 625 330",
+		"fixedCells": "45 625 330",
+		"autoCells": "45 625 330",
+		"fractionCells": "45 625 330",
+		"headCells": "45 625 330",
+		"divCells": "45 625 330",
+		"rowHeights": "25 76",
+		"cellHeights": "25 76"
+	}
+}
