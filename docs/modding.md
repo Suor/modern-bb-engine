@@ -687,7 +687,7 @@ mods doing the same keep working:
 | --- | --- |
 | `Math.rand(min, max)`, `Math.min`, `Math.max`, `Math.abs`, `Math.seedRandom` | a float (truncated) |
 | `World.getTileSquare(x, y)`, `Tactical.getTileSquare(x, y)`, `Tactical.getTile(x, y)` | float coordinates (truncated) |
-| the tactical navigator's `getCostForPath` (fatigue) and `getTurnsRequiredForPath` (AP) | a float (truncated) |
+| the tactical navigator's `getCostForPath` (AP, fatigue) and `getTurnsRequiredForPath` (AP) | a float (truncated) |
 | a sprite's `fadeToAlpha` (duration) | a float (truncated) |
 | the tactical navigator settings' `HeatCost` | a float (truncated) |
 | the save streams' `writeU8` … `writeI32` | a float (truncated as the original does) |

@@ -356,9 +356,9 @@ fn build_class(vm: &mut SQVM) -> SqClass<NavHandle> {
 		})
 		.method(
 			"getCostForPath",
-			|n: &mut NavHandle, vm: &SQVM, entity: Actor, s: Native<SettingsHandle>, ap: i64, fatigue: Truncating| -> SqStrongRef {
-				// Vanilla's AI passes a float fatigue budget, taken truncated.
-				let fatigue = fatigue.0;
+			|n: &mut NavHandle, vm: &SQVM, entity: Actor, s: Native<SettingsHandle>, ap: Truncating, fatigue: Truncating| -> SqStrongRef {
+				// Vanilla's AI passes float budgets, taken truncated: of AP when a mod's skill costs a float.
+				let (ap, fatigue) = (ap.0, fatigue.0);
 				n.0.borrow_mut().forget_stale_path();
 				let st = n.0.borrow();
 				let Some(from) = st.unit_tile(&entity) else { return empty_cost(vm) };

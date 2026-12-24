@@ -29,6 +29,44 @@
 		st.startScriptedCombat(p, false, false, true);
 		::__tileFloats.later(50, ::__tileFloats.wait);
 	},
+	// How far a float budget of AP goes on a path of 5 tiles at 2 AP each: Legends' skills cost
+	// float AP, and vanilla's disengage takes them off the budget.
+	function pathCosts()
+	{
+		local e = ::Tactical.TurnSequenceBar.getActiveEntity(), nav = ::Tactical.getNavigator();
+		local settings = nav.createSettings();
+		settings.ActionPointCosts = ::Const.SameMovementAPCost;
+		settings.FatigueCosts = ::Const.PathfinderMovementFatigueCost;
+		settings.FatigueCostFactor = 0.0;
+		settings.ActionPointCostPerLevel = 0;
+		settings.FatigueCostPerLevel = 0;
+		settings.AllowZoneOfControlPassing = true;
+		settings.ZoneOfControlCost = 0;
+		settings.AlliedFactions = e.getAlliedFactions();
+		settings.Faction = e.getFaction();
+		local ring = [], found = false;
+		::Tactical.queryTilesInRange(e.getTile(), 5, 5, true, [], @( _t, _r ) _r.push(_t), ring);
+		foreach (tile in ring)
+		{
+			if (!nav.findPath(e.getTile(), tile, settings, 0)) continue;
+			// Nobody stands on the way: a unit's tile is passed, not stopped on.
+			local free = true;
+			for (local n = 1; n <= 5; n++)
+				free = free && nav.getCostForPath(e, settings, n * 2, 1000).Tiles == n;
+			if (!free) continue;
+			found = true;
+			break;
+		}
+		p("path of 5 tiles", @() found);
+		foreach (ap in [3, 4, 5, 6, 3.9, 4.0, 4.1, 4.5, 4.99, 5.99, 0.5, -0.5])
+		{
+			local ap = ap;
+			p("getCostForPath(" + typeof ap + " " + ap + " AP)", function() {
+				local c = nav.getCostForPath(e, settings, ap, 1000);
+				return c.Tiles + " tiles, " + c.ActionPointsRequired + " AP, complete " + c.IsComplete;
+			});
+		}
+	},
 	function wait( _ )
 	{
 		local P = ::__tileFloats, up = ("State" in ::Tactical) && ::Tactical.State != null;
@@ -50,6 +88,7 @@
 			P.p("getTile(10, 12)", @() at(::Tactical.getTile(10, 12)));
 			P.p("getTile(10.7, 12.2)", @() at(::Tactical.getTile(10.7, 12.2)));
 			P.p("getTile(10.5, 12.99)", @() at(::Tactical.getTile(10.5, 12.99)));
+			P.pathCosts();
 		}
 		else P.p("battle", @() "ERROR the battle never began");
 		::BbProbe.done();

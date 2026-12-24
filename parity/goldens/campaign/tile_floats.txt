@@ -1,4 +1,4 @@
-# captured 2026-12-03 from Battle Brothers 1.5.2.3 (vanilla + Modern Hooks)
+# captured 2026-12-24 from Battle Brothers 1.5.2.3 (vanilla + zzz_bbtales_runner.zip)
 PROBE getTileSquare(10, 12) = string 10,12
 PROBE getTileSquare(10.0, 12.0) = string 10,12
 PROBE getTileSquare(10.7, 12.2) = string 10,12
@@ -7,3 +7,16 @@ PROBE getTileSquare(10.99, 12.99) = string 10,12
 PROBE getTile(10, 12) = string 10,17
 PROBE getTile(10.7, 12.2) = string 10,17
 PROBE getTile(10.5, 12.99) = string 10,17
+PROBE path of 5 tiles = bool true
+PROBE getCostForPath(integer 3 AP) = string 1 tiles, 10 AP, complete false
+PROBE getCostForPath(integer 4 AP) = string 2 tiles, 10 AP, complete false
+PROBE getCostForPath(integer 5 AP) = string 2 tiles, 10 AP, complete false
+PROBE getCostForPath(integer 6 AP) = string 3 tiles, 10 AP, complete false
+PROBE getCostForPath(float 3.9 AP) = string 1 tiles, 10 AP, complete false
+PROBE getCostForPath(float 4 AP) = string 2 tiles, 10 AP, complete false
+PROBE getCostForPath(float 4.1 AP) = string 2 tiles, 10 AP, complete false
+PROBE getCostForPath(float 4.5 AP) = string 2 tiles, 10 AP, complete false
+PROBE getCostForPath(float 4.99 AP) = string 2 tiles, 10 AP, complete false
+PROBE getCostForPath(float 5.99 AP) = string 2 tiles, 10 AP, complete false
+PROBE getCostForPath(float 0.5 AP) = string 0 tiles, 10 AP, complete false
+PROBE getCostForPath(float -0.5 AP) = string 0 tiles, 10 AP, complete false
