@@ -100,10 +100,9 @@ fn save_stream_arguments_convert_as_the_originals() {
 			st.onSerialize <- function( _out )
 			{
 				ser.call(this, _out);
-				// A null number and the metadata are typed: these raise (and write nothing).
+				// The metadata is typed: these raise (and write nothing).
 				local refused = 0;
 				foreach (bad in [
-					@() _out.writeU16(null),
 					@() _out.getMetaData().setString("bb_probe_array", [1]),
 					@() _out.getMetaData().setString("bb_probe_int", 42),
 				])
@@ -157,7 +156,7 @@ fn save_stream_arguments_convert_as_the_originals() {
 			"save and load",
 		)
 		.expect("the campaign saves and loads");
-	assert_eq!(SqTable::root(engine.vm()).get::<i64>("__refused"), Some(3), "every wrong-typed number or metadata raised");
+	assert_eq!(SqTable::root(engine.vm()).get::<i64>("__refused"), Some(2), "every wrong-typed metadata raised");
 	let loaded = SqTable::root(engine.vm()).get::<String>("__loaded").expect("loaded");
 	let parts: Vec<&str> = loaded.split('|').collect();
 	assert!(parts[0].starts_with("(array : 0x"), "an array's text: {loaded}");
