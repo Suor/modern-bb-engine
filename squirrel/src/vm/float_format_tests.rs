@@ -311,9 +311,6 @@ fn float_tostring_and_concatenation_match_the_original() {
 
 #[test]
 fn tofloat_and_float_literals_match_the_original() {
-	// Strings whose f64 parse rounds to the same value as the original's f32 one
-	// (strtod, then a cast to float). The others differ by storage width only
-	// (docs/differences.md, "Floats in `format` and `tofloat`").
 	run_f32(
 		r#"
 		local function tf(s) { return s.tofloat().tostring(); }
@@ -345,6 +342,9 @@ fn tofloat_and_float_literals_match_the_original() {
 		::eq("-", @() tf("-"), "ERROR: cannot convert the string");
 		::eq("0.30000001192092896", @() format("%.30e", "0.30000001192092896".tofloat()),
 			"3.000000119209289550781250000000e-01");
+		::eq("as the literal", @() "0.12".tofloat() == 0.12, true);
+		::eq("0.1 in 32 bits", @() format("%.30e", "0.1".tofloat()), "1.000000014901161193847656250000e-01");
+		::eq("an integer past 24 bits", @() format("%.1f", (16777217).tofloat()), "16777216.0");
 		// literals round through double to float, as the original's lexer
 		::eq("literal tie", @() format("%.30e", 1.00000005960464477539062500001), "1.000000000000000000000000000000e+00");
 		::eq("literal 16777217.0", @() format("%.1f", 16777217.0), "16777216.0");

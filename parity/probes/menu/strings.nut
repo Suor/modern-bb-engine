@@ -24,6 +24,8 @@ p("tointeger 12abc", @() "12abc".tointeger());
 p("tointeger 0x1F", @() "0x1F".tointeger());
 p("tofloat 2.50", @() "2.50".tofloat());
 p("tofloat 1e3", @() "1e3".tofloat());
+p("tofloat is the literal", @() 0.12 == "0.12".tofloat() && 1.1 == "1.1".tofloat());
+p("tofloat of an integer", @() (16777217).tofloat() == 16777216.0);
 p("slice", @() "abcdef".slice(1, -1));
 p("find", @() "abcabc".find("c", 3));
 p("toupper", @() "aBc".toupper());
