@@ -151,8 +151,18 @@ fn spawn_takes_only_tile_coordinates() {
 		)
 		.expect("spawnEntity at tile.Coords");
 
+	// A `createVec`'s bits are the coordinates, as in the original (`campaign/vec_bits`).
+	engine
+		.run_script(
+			r#"
+			local e = this.World.spawnEntity("scripts/entity/world/locations/test_location", this.createVec(0, 0));
+			assert(e.getTile().Coords.X == 0 && e.getTile().Coords.Y == 0);
+			"#,
+			"vec2f",
+		)
+		.expect("spawnEntity at createVec(0, 0)");
+
 	for (arg, says) in [
-		("this.createVec(0, 0)", "parameter 2: expected tile coordinates, a vec2i like tile.Coords (got a vec2f"),
 		("{ X = 2, Y = 3 }", "parameter 2 has an invalid type 'table' ; expected: 'instance'"),
 	] {
 		let err = engine

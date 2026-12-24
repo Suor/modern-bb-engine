@@ -655,7 +655,7 @@ in the words of Squirrel's own parameter check:
 
 ```
 parameter 1 has an invalid type 'float' ; expected: 'integer'
-parameter 2 has an invalid type 'vec2f' ; expected: 'vec2i'
+parameter 2 has an invalid type 'table' ; expected: 'instance'
 property 'HeatCost': the value has an invalid type 'string' ; expected: 'integer|float'
 parameter 1: expected an actor (scripts/entity/tactical/actor), got a 'tree'
 ```
@@ -666,8 +666,10 @@ parameter 1: expected an actor (scripts/entity/tactical/actor), got a 'tree'
 - A string parameter takes only a string, a bool parameter only a bool (`!!x` or `x != 0`
   where a script has a number). The save streams' `writeString` and `writeBool` are the
   exception (see the table below).
-- A native object parameter (`vec2f`, `vec2i`, `color`, a tile, a navigator's settings, …)
-  takes only an object of that class, not another native class and not a table.
+- A native object parameter (`color`, a tile, a navigator's settings, …) takes only an
+  object of that class, not another native class and not a table. The two vectors stand in
+  for each other as in the original, by their bits, with a warning in the log
+  ([more](VANILLA_WEIRDNESS.md#w3-a-createvec-given-for-tile-coordinates-names-the-tile-its-float-bits-spell)).
 - An entity parameter takes the entity or a `WeakTableRef` to it, and the entity must be
   of the kind the native works on: an actor (`scripts/entity/tactical/actor`) for the
   tactical navigator's moves and costs; any battle entity

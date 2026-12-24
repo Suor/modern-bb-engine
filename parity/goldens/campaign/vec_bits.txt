@@ -1,0 +1,13 @@
+# captured 2026-12-24 from Battle Brothers 1.5.2.3 (vanilla + zzz_bbtales_runner.zip)
+PROBE vec2f keeps small floats = true
+PROBE getTile(createVec(0, 0)) = 0,0
+PROBE getTile(bits of the player's) is it = true
+PROBE tileToWorld(createVec(0, 0)) = 120,60
+PROBE tileToWorld(bits of 5, 7) = 1020,1200
+PROBE tileToWorld(5, 7) = 1020,1200
+PROBE spawnEntity(createVec(0, 0)) is at = 0,0
+PROBE spawnEntity(createVec(0, 0)) pos = 120,60
+PROBE spawnEntity(bits of the player's) is there = true
+PROBE worldToTile(coords 0, 0) = 0,0
+PROBE worldToTile(the player's coords) = 0,0
+PROBE getAllEntitiesAtPos(coords, 100) is as at 0, 0 = true

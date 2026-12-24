@@ -5,8 +5,8 @@
 //! particle coordinates, directions); scripts read and mutate `.X`/`.Y` and pass
 //! instances to native engine methods. `vec2i` is the integer vector of tile
 //! coordinates: a tile's `Coords`/`SquareCoords`, `getMapSize()`, `worldToTile()`
-//! (probed 2026-11-01). Instances come from the engine; natives that take tile
-//! coordinates take only a `vec2i` (see [`TileCoords`]).
+//! (probed 2026-11-01). Instances come from the engine; a native given the other kind
+//! reads its bits, as the original's does (see [`TileCoords`], [`Position`]).
 
 use squirrel::{ClassBuilder, FromArg, Native, Number, SQVM, SqClass, SqStrongRef};
 
@@ -30,23 +30,34 @@ pub(crate) type VecClass = SqClass<Vec2f>;
 /// The `vec2i` class, for natives that hand back tile coordinates.
 pub(crate) type Vec2iClass = SqClass<Vec2i>;
 
-/// The tile coordinates a native was handed: a `vec2i`'s. The original reads any
-/// instance's payload as two i32s unchecked, so a `vec2f` names the tile its float bits
-/// spell and a table crashes it (probed 2026-11-01); nothing in vanilla passes either.
-/// Here anything but a `vec2i` is a script error.
+/// The tile coordinates a native was handed: a `vec2i`'s, or the tile a `vec2f`'s float
+/// bits spell, as in the original, which reads any instance's payload as two i32s
+/// (probed, `campaign/vec_bits`). `createVec(0, 0)` so is the tile 0, 0: Blazing Deserts+
+/// spawns a party there. Any other instance is a script error; the original reads
+/// whatever is in it, a table crashes it.
 fn read_tile_coords(vm: &SQVM, v: &SqStrongRef) -> Result<(i64, i64), String> {
 	if let Some(xy) = v.with_native(vm, |p: &mut Vec2i| (p.x, p.y)) {
 		return Ok(xy);
 	}
-	let got = if v.with_native(vm, |_: &mut Vec2f| ()).is_some() {
-		" (got a vec2f, a world position: World.worldToTile turns one into tile coordinates)"
-	} else {
-		""
-	};
-	Err(format!("expected tile coordinates, a vec2i like tile.Coords{got}"))
+	if let Some((x, y)) = v.with_native(vm, |p: &mut Vec2f| (p.x, p.y)) {
+		let bits = |f: f64| i64::from((f as f32).to_bits() as i32);
+		let (q, r) = (bits(x), bits(y));
+		let given = format!("a vec2f ({x:e}, {y:e}) given for tile coordinates");
+		let hint = "World.worldToTile makes them of a position";
+		warn(vm, &format!("{given} is the tile {q}, {r}, as in the original; {hint}"));
+		return Ok((q, r));
+	}
+	Err("expected tile coordinates, a vec2i like tile.Coords".to_string())
 }
 
-/// A tile coordinates parameter (see [`tile_coords`]): mask `x`, then a `vec2i`.
+/// Log `message` as the scripts' `logWarning` does.
+fn warn(vm: &SQVM, message: &str) {
+	if let Some(log) = super::booted::native(vm, "logWarning") {
+		let _ = log.call(vm, (message.to_string(),));
+	}
+}
+
+/// A tile coordinates parameter (see [`tile_coords`]): mask `x`, then either vector.
 pub(crate) struct TileCoords(pub i64, pub i64);
 
 impl FromArg for TileCoords {
@@ -56,10 +67,9 @@ impl FromArg for TileCoords {
 	}
 }
 
-/// The position (or offset, or direction) a native was handed: a `vec2f`'s. As with
-/// tile coordinates, the original reads any instance's payload unchecked (a `vec2i` as
-/// two floats of its integers' bits; a table crashes it), and vanilla passes only
-/// `vec2f`s (`createVec`, `tile.Pos`, `getPos()`). Here anything else is a script error.
+/// The position (or offset, or direction) a native was handed: a `vec2f`'s, or the floats
+/// a `vec2i`'s integers' bits spell, as in the original (see [`read_tile_coords`]): a
+/// tile's coordinates are next to 0, 0. Any other instance is a script error.
 pub(crate) fn position(vm: &SQVM, v: &SqStrongRef, native: &str) -> Result<(f64, f64), String> {
 	read_position(vm, v).map_err(|error| format!("{native}: {error}"))
 }
@@ -68,16 +78,19 @@ fn read_position(vm: &SQVM, v: &SqStrongRef) -> Result<(f64, f64), String> {
 	if let Some(xy) = v.with_native(vm, |p: &mut Vec2f| (p.x, p.y)) {
 		return Ok(xy);
 	}
-	let got = if v.with_native(vm, |_: &mut Vec2i| ()).is_some() {
-		" (got a vec2i, tile coordinates: World.tileToWorld turns them into a position)"
-	} else {
-		""
-	};
-	Err(format!("expected a vector, a vec2f like createVec makes{got}"))
+	if let Some((q, r)) = v.with_native(vm, |p: &mut Vec2i| (p.x, p.y)) {
+		let float = |n: i64| f64::from(f32::from_bits(n as i32 as u32));
+		let (x, y) = (float(q), float(r));
+		let given = format!("tile coordinates (a vec2i, {q}, {r}) given for a position");
+		let hint = "World.tileToWorld makes one of them";
+		warn(vm, &format!("{given} are {x:e}, {y:e}, as in the original; {hint}"));
+		return Ok((x, y));
+	}
+	Err("expected a vector, a vec2f like createVec makes".to_string())
 }
 
-/// A position (or offset, or direction) parameter (see [`position`]): mask `x`, then a
-/// `vec2f`.
+/// A position (or offset, or direction) parameter (see [`position`]): mask `x`, then either
+/// vector.
 pub(crate) struct Position(pub f64, pub f64);
 
 impl Position {

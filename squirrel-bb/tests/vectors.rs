@@ -93,7 +93,7 @@ fn coordinates_behave_like_the_originals() {
 }
 
 #[test]
-fn natives_take_only_their_vector_type() {
+fn natives_take_either_vector_by_its_bits() {
 	let engine = engine();
 	// Each right type is taken.
 	engine
@@ -108,11 +108,23 @@ fn natives_take_only_their_vector_type() {
 			"right",
 		)
 		.expect("each native takes its own type");
+	// The other kind is read by its bits, as in the original (`campaign/vec_bits`): 1.4e-45
+	// is the whole number 1.
+	engine
+		.run_script(
+			r#"
+			local at = World.getTile(createVec(2 * 1.401298464324817e-45, 3 * 1.401298464324817e-45)).Coords;
+			assert(at.X == 2 && at.Y == 3);
+			assert(World.getTile(createVec(2, 3)) == null);
+			local near = World.worldToTile(World.getTile(2, 3).Coords);
+			assert(near.X == 0 && near.Y == 0);
+			"#,
+			"bits",
+		)
+		.expect("each native reads the other kind's bits");
 	let wrong = [
-		("World.uncoverFogOfWar(World.getTile(2, 3).Coords, 100.0)", "parameter 1: expected a vector, a vec2f like createVec makes (got a vec2i"),
 		("World.getAllEntitiesAtPos(World.getTileSquare(2, 3), 100.0)", "parameter 1: expected a vector, a vec2f"),
 		("World.worldToTile({ X = 10, Y = 20 })", "parameter 1 has an invalid type 'table' ; expected: 'instance'"),
-		("World.getTile(createVec(2, 3))", "parameter 1: expected tile coordinates, a vec2i like tile.Coords (got a vec2f"),
 		("World.tileToWorld({ X = 2, Y = 3 })", "parameter 1 has an invalid type 'table' ; expected: 'instance'"),
 	];
 	for (code, says) in wrong {

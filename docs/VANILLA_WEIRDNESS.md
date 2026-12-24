@@ -52,3 +52,18 @@ at its start. A mod must forget the tile in `onCombatFinished`.
 0 there, and the contract's next update drops the party from the list as one that is gone.
 
 **bb:** the same, with a warning in the log for a write.
+
+## W3. A `createVec` given for tile coordinates names the tile its float bits spell
+
+`World.spawnEntity`, `getTile` and `tileToWorld` take a tile's `Coords`, a `vec2i`. Given a
+`vec2f` they read its two 32-bit floats as whole numbers (probed 2026-12-24,
+`campaign/vec_bits`): `createVec(0, 0)` is the tile 0, 0, `createVec(1.4e-45, 0)` is 1, 0,
+and `createVec(2, 3)` is far off any map. The other way round, tile coordinates given for a
+position (`worldToTile`, `getAllEntitiesAtPos`) are tiny floats, a point next to 0, 0.
+
+**Why.** A native reads the object it was handed without looking what it is.
+
+**bb:** the same, with a warning in the log. Any other object there is a script error.
+
+**Who does it:** Blazing Deserts+ 0.12 spawns a party at `createVec(0, 0)` as a new campaign
+starts, and without this the campaign never began.
