@@ -198,13 +198,15 @@
 	});
 
 	// Events are the page's tasks too: input, loads (pictures, scripts, fonts), scrolls,
-	// messages, and animations starting or ending. Seen first, changed nothing.
+	// messages, and animations starting or ending. Seen first, changed nothing. Not the
+	// wheel: a `wheel` listener here keeps the page's `mousewheel` ones on `window` from
+	// running, and a mouse move comes before each turn.
 	function mark() {
 		ran = true;
 	}
 	[
 		'load', 'error', 'scroll', 'message',
-		'mousemove', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'wheel',
+		'mousemove', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu',
 		'input', 'change', 'focusin', 'focusout',
 		'animationstart', 'animationiteration', 'animationend', 'transitionrun', 'transitionend'
 	].forEach(function (type) {
