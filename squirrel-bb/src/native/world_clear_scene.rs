@@ -52,7 +52,7 @@ pub(crate) fn install(vm: &mut SQVM, scene: WorldScene) {
 		if let Some(clock) = &clock {
 			clock.call(vm, ())?;
 		}
-		scene.entities.clear_scene();
+		scene.entities.clear_for_load();
 		scene.grid.clear_scene();
 		scene.units.clear_for_load();
 		scene.time.reset_virtual();

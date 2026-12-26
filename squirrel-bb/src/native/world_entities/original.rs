@@ -80,20 +80,16 @@ fn sprite_entry(name: &str, s: &SpriteData, sprites: &Sprites) -> SpriteEntry {
 }
 
 impl WorldEntities {
-	/// Forget every entity (the original's `World.clear` before a load; nothing runs).
+	/// The original's `World.clear`, before a load and in `World.clearScene()`: every entity,
+	/// the thinker list and the footprints go (nothing runs), and the player's vision radius is
+	/// 1 again, its position stays. The id counter carries on (every engine object draws from
+	/// it).
 	pub(crate) fn clear_for_load(&self) {
 		let mut m = self.machine.borrow_mut();
 		m.drop_entities();
 		m.footprints = super::footprints::Footprints::default();
+		m.player_view.vision_radius = 1.0;
 		crate::native::world_scene_changes::note();
-	}
-
-	/// `World.clearScene()`'s share: every entity, the thinker list and the footprints
-	/// go, and the player's vision radius is 1 again. The id counter carries on (every
-	/// engine object draws from it).
-	pub(crate) fn clear_scene(&self) {
-		self.clear_for_load();
-		self.machine.borrow_mut().player_view.vision_radius = 1.0;
 	}
 
 	/// Re-create the entity of script `path` saved as `head` + `part`, on a map

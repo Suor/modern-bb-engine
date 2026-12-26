@@ -91,6 +91,7 @@ impl WorldGrid {
 		g.width = w;
 		g.height = h;
 		g.fog.reset(fog_extent(w, h));
+		g.fog_on = true;
 		crate::native::world_scene_changes::note();
 		g.region_texts = region_texts(scene);
 		let decal = type_id("WorldDecal");

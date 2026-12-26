@@ -1,0 +1,7 @@
+# captured 2026-12-26 from Battle Brothers 1.5.2.3 (vanilla + zzz_bbtales_runner.zip)
+PROBE set = string pos as set, radius 500, fog false
+PROBE set, a party on the player's tile is hidden = bool false
+PROBE before World.load = string pos as set, radius 500, fog false
+PROBE after World.load = string pos as set, radius 1, fog true
+PROBE loaded, paused = string pos as set, radius 1, fog true
+PROBE loaded, a party on the player's tile is hidden = bool true
