@@ -9,6 +9,8 @@
 
 use cef::*;
 
+/// `EVENTFLAG_CONTROL_DOWN` (`cef_types.h`).
+const CONTROL_DOWN: u32 = 1 << 2;
 /// `EVENTFLAG_SHIFT_DOWN` (`cef_types.h`).
 const SHIFT_DOWN: u32 = 1 << 1;
 
@@ -207,10 +209,12 @@ pub const WHEEL_DELTA_PER_NOTCH: i32 = 30 * 120;
 
 /// Turn the wheel `notches` times over (x, y): positive is away from the player
 /// (scrolling up), as `wheelDelta` counts. The event carries `modifiers`
-/// (`EVENTFLAG_*` bits).
+/// (`EVENTFLAG_*` bits), but for Ctrl: Chromium would zoom the page instead of scrolling.
+/// The page still reads it, off the move sent before (`compat.js`).
 pub(super) fn wheel(host: &BrowserHost, x: i32, y: i32, notches: i32, modifiers: u32) {
 	let event = MouseEvent { x, y, modifiers };
 	host.send_mouse_move_event(Some(&event), 0);
+	let event = MouseEvent { modifiers: modifiers & !CONTROL_DOWN, ..event };
 	host.send_mouse_wheel_event(Some(&event), 0, WHEEL_DELTA_PER_NOTCH / CHROMIUM_WHEEL_SCALE * notches);
 }
 

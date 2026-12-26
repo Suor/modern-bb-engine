@@ -23,9 +23,10 @@
 
 use std::path::Path;
 use std::process::ExitCode;
+use std::time::Duration;
 
 use bb_engine::harness::STEAM_DATA_DIR;
-use bb_ui::host::{Echo, HostConfig, UiSession, goldens};
+use bb_ui::host::{Echo, HostConfig, Modifiers, UiSession, goldens};
 use bb_ui::json::Json;
 
 #[path = "support/gpu_page.rs"]
@@ -131,6 +132,41 @@ fn tooltip_lines(session: &UiSession) -> Result<Vec<[f64; 4]>, String> {
 	Ok(out)
 }
 
+/// The wheel turned with Ctrl held scrolls as without it, the page reading `ctrlKey`, and
+/// doesn't zoom the page as a browser's would (probed in the original).
+fn ctrl_and_wheel_scroll(session: &UiSession) -> Result<(), String> {
+	session.eval(
+		"var d = document.createElement('div'); d.id = 'ctrlWheel'; \
+		 d.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;' \
+		 + 'overflow:auto;z-index:99999'; \
+		 d.innerHTML = '<div style=\"height:90000px\"></div>'; document.body.appendChild(d); \
+		 window.__wheel = []; \
+		 window.addEventListener('mousewheel', function (e) { window.__wheel.push(e.ctrlKey); }, true); 0",
+	)?;
+	let state = "var d = document.getElementById('ctrlWheel'); \
+		[window.__wheel.join(), d.scrollTop < 40000 ? 'up' : d.scrollTop > 40000 ? 'down' : 'still', \
+		 window.innerWidth].join(' ')";
+	let read = || session.eval(state).map(|s| s.as_str().unwrap_or_default().to_string());
+	let width = session.eval("window.innerWidth")?.to_text();
+	let host = session.host();
+	let ctrl = Modifiers { control: true, ..Modifiers::default() };
+	for (held, notches, expected) in [
+		(ctrl, 1, format!("true up {width}")),
+		(Modifiers::default(), -1, format!("true,false down {width}")),
+		(ctrl, -1, format!("true,false,true down {width}")),
+	] {
+		session.eval("document.getElementById('ctrlWheel').scrollTop = 40000; 0")?;
+		// Drawn there first: a scroll set by a script overrides the wheel's of the same frame.
+		session.run_frames(0.2)?;
+		host.set_modifiers(held);
+		host.wheel(400, 300, notches);
+		session.pump_until(Duration::from_secs(5), |_| read().is_ok_and(|s| s == expected));
+		let got = read()?;
+		ensure(got == expected, format!("the wheel by {notches}, {held:?}: {got}, not {expected}"))?;
+	}
+	Ok(())
+}
+
 fn check(data_dir: &Path) -> Result<(), String> {
 	let config = HostConfig { width: 2560, height: 1440, sink: Some(gpu_page::sink()?), ..HostConfig::default() };
 	let session = UiSession::start(data_dir, config, Echo::Off)?;
@@ -161,7 +197,8 @@ fn check(data_dir: &Path) -> Result<(), String> {
 			}
 		}
 	}
-	ensure(wrong.is_empty(), format!("the layout breaks:\n{}", wrong.join("\n")))
+	ensure(wrong.is_empty(), format!("the layout breaks:\n{}", wrong.join("\n")))?;
+	ctrl_and_wheel_scroll(&session)
 }
 
 fn main() -> ExitCode {

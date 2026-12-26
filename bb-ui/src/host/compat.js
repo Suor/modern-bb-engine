@@ -86,6 +86,12 @@
 		}
 	}, true);
 
+	// Ctrl held as the wheel turns: the original scrolls as without it and the page reads
+	// `ctrlKey` (probed). Chromium would zoom, so its wheel events come without Ctrl.
+	var ctrlHeld = false;
+	window.addEventListener('mousemove', function (e) { ctrlHeld = e.ctrlKey; }, true);
+	Object.defineProperty(WheelEvent.prototype, 'ctrlKey', { get: function () { return ctrlHeld; } });
+
 	// No native drags. Chromium starts dragging an image (or a link, or selected text)
 	// away once a press on it moves a few pixels, and then the release is no click: a
 	// shaky click on any of vanilla's image buttons (end turn, the top bar's) was lost.
