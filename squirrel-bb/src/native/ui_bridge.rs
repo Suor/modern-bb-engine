@@ -465,6 +465,12 @@ impl UiBridge {
 		std::mem::take(&mut self.state.borrow_mut().pending_connects)
 	}
 
+	/// Whether calls or connections wait to be taken.
+	pub(crate) fn has_unanswered(&self) -> bool {
+		let st = self.state.borrow();
+		!st.log.is_empty() || !st.pending_connects.is_empty()
+	}
+
 	/// Number of recorded SQ→JS calls.
 	pub fn call_count(&self) -> usize {
 		self.state.borrow().log.len()

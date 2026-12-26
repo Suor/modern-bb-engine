@@ -89,6 +89,13 @@ impl TurnSequenceBar {
 		}
 	}
 
+	/// Whether the next pump has a step to make.
+	pub(super) fn is_busy(&self) -> bool {
+		self.selection.is_some()
+			|| self.armed && !self.entries.is_empty()
+			|| self.entries.iter().any(|e| e.removing)
+	}
+
 	/// One pump: advance a selection in progress, finish removals, and select a new
 	/// first entity if armed.
 	pub(super) fn advance(&mut self, vm: &SQVM, receiver: &SqStrongRef) -> Result<(), String> {

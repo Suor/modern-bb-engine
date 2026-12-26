@@ -214,6 +214,26 @@ impl TimeService {
 		st.events.len() + st.deferred.len()
 	}
 
+	/// The virtual clock after a frame of `real_delta_ms`, in milliseconds.
+	pub fn virtual_ms_in(&self, real_delta_ms: f64) -> f64 {
+		let st = self.state.borrow();
+		st.virtual_time + st.virtual_speed * real_delta_ms
+	}
+
+	/// Whether a frame of `real_delta_ms` would fire an event.
+	pub fn fires_within(&self, real_delta_ms: f64) -> bool {
+		let st = self.state.borrow();
+		if !st.deferred.is_empty() {
+			return true;
+		}
+		let virtual_ms = st.virtual_time + st.virtual_speed * real_delta_ms;
+		st.events.iter().any(|e| match e.kind {
+			KIND_REAL => st.real_time + real_delta_ms >= e.fire_threshold,
+			KIND_VIRTUAL => virtual_ms >= e.fire_threshold,
+			_ => st.round as f64 >= e.fire_threshold,
+		})
+	}
+
 	/// Whether the scripts' own events answer `Time.hasEventScheduled(unit)`, leaving out
 	/// the engine's (the music's and the ambience's timers; host/test inspection).
 	pub fn script_event_scheduled(&self, unit: i64) -> bool {

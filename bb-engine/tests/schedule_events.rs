@@ -111,3 +111,37 @@ fn scheduled_events_are_dropped_only_by_clear_events() {
 	assert!(!fired(&engine).contains("world_"), "no campaign event fired after quitting: {}", fired(&engine));
 	assert_eq!(engine.time().pending_events(), 0, "quitting dropped every event");
 }
+
+#[test]
+fn idle_frames_stop_short_of_an_event() {
+	let dir = Path::new(harness::STEAM_DATA_DIR);
+	if !dir.exists() {
+		bb_engine::harness::skip(format!("{} not present", dir.display()));
+		return;
+	}
+	let mut engine = harness::open_install(dir).expect("open install");
+	engine.vm_mut().install_standard_error_handlers();
+	harness::boot_menu(&engine).expect("boot the menu");
+	engine.run_script("::Time.clearEvents(); ::__fired <- [];", "log").unwrap();
+	for unit in ["Real", "Virtual"] {
+		let schedule = format!(
+			"::Time.scheduleEvent(::TimeUnit.{unit}, 100, @(d) ::__fired.push(d), \"{unit}\");"
+		);
+		engine.run_script(&schedule, "schedule").unwrap();
+		let mut idle = 0;
+		while engine.idle_frame(16.0, i64::MAX) {
+			idle += 1;
+		}
+		assert_eq!((idle, fired(&engine)), (6, String::new()), "{unit}: 96 ms of 100");
+		engine.tick(16.0);
+		assert_eq!(fired(&engine), unit);
+		engine.run_script("::__fired.clear();", "clear").unwrap();
+	}
+	// Due at the very millisecond a frame comes to, wherever the clock is.
+	for _ in 0..5000 {
+		let until = player::eval_i64(&engine, "::Time.getVirtualTime() + 48").unwrap().unwrap();
+		let idle = (0..9).take_while(|_| engine.idle_frame(16.0, until)).count();
+		assert_eq!(idle, 2, "till {until}");
+		engine.tick(16.0);
+	}
+}

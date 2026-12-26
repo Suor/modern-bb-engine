@@ -58,7 +58,7 @@ pub(crate) struct Travel {
 	/// The last empty tile reached (where a unit attacked on arrival resettles).
 	last_empty: usize,
 	attacked_on_arrival: bool,
-	hop: Hop,
+	pub(super) hop: Hop,
 	/// The hop's time factor (faster movement's, or 1).
 	time: f32,
 }

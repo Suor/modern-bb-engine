@@ -39,7 +39,7 @@ pub(crate) struct Teleport {
 	dest: usize,
 	/// `onDone`, if not null, and what it's handed.
 	callback: Option<(SqStrongRef, SqStrongRef)>,
-	hop: Hop,
+	pub(super) hop: Hop,
 	speed: f32,
 	/// The script's `flag`: fade at the edge of the player's view.
 	fades: bool,

@@ -65,6 +65,11 @@ impl UiClient {
 		self.script_errors = policy;
 	}
 
+	/// Whether a [`pump`](Self::pump) now would do anything.
+	pub(crate) fn is_busy(&self, bridge: &UiBridge) -> bool {
+		bridge.has_unanswered() || self.turn_bar_screen.is_some() && self.turn_bar.is_busy()
+	}
+
 	/// Answer everything recorded since the last pump: new connections first, then
 	/// each `show`/`hide` in order, then the emulated modules' own callbacks. Returns
 	/// the calls it consumed, for callers that drive input (e.g. pressing a button on

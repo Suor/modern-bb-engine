@@ -149,6 +149,19 @@ impl TacticalNavigator {
 		self.state.borrow_mut().script_errors = policy;
 	}
 
+	/// Whether a unit moves along a path (`travel`, called by whoever sent it).
+	pub fn is_travelling(&self) -> bool {
+		self.state.borrow().travel.is_some()
+	}
+
+	/// Whether a move under way comes to its next phase by `virtual_secs`; until then a
+	/// frame changes nothing but where the unit is drawn.
+	pub(crate) fn moves_on_by(&self, virtual_secs: f64) -> bool {
+		let st = self.state.borrow();
+		let hops = st.travel.iter().map(|t| &t.hop).chain(st.teleports.iter().map(|t| &t.hop));
+		hops.into_iter().any(|h| h.progress(st.motion, virtual_secs as f32) >= 1.0)
+	}
+
 	/// How units' moves are paced (see [`BattleMotion`]).
 	pub fn set_motion(&self, motion: BattleMotion) {
 		self.state.borrow_mut().motion = motion;

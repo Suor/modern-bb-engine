@@ -685,6 +685,29 @@ impl<S: ScriptSource + 'static> Engine<S> {
 		self.keys.take_frame()
 	}
 
+	/// A battle's frame with nothing due before the virtual clock's `until_ms`: the clocks,
+	/// cameras and sound go on, no script runs. False, and nothing done, when the frame
+	/// would reach it, fire an event or bring a moving unit to its next phase, or while
+	/// the headless page has answers to give.
+	pub fn idle_frame(&self, real_delta_ms: f64, until_ms: i64) -> bool {
+		let after = self.time.virtual_ms_in(real_delta_ms);
+		if after as i64 >= until_ms
+			|| self.time.fires_within(real_delta_ms)
+			|| self.tactical_navigator.moves_on_by(after / 1000.0)
+			|| self.ui_client.borrow().is_busy(&self.ui)
+		{
+			return false;
+		}
+		let _ = self.begin_frame(real_delta_ms);
+		self.move_cameras(real_delta_ms);
+		self.audio.update();
+		true
+	}
+
+	pub fn tactical_navigator(&self) -> &TacticalNavigator {
+		&self.tactical_navigator
+	}
+
 	/// The real and virtual clocks now.
 	fn clocks(&self) -> crate::scene::steps::HeldClock {
 		crate::scene::steps::HeldClock {
