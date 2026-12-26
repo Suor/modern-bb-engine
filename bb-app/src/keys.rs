@@ -19,6 +19,8 @@
 //! virtual-key code the original's UI gives each engine code
 //! (`bb_ui::host::coherent_key_code`).
 
+use std::collections::HashSet;
+
 use squirrel_bb::enums::{Key as EngineKey, KeyModifier};
 use winit::keyboard::{Key, KeyCode, ModifiersState, NamedKey};
 
@@ -156,9 +158,99 @@ pub fn modifier(state: ModifiersState) -> KeyModifier {
 		.with(KeyModifier::COMMAND, command)
 }
 
+/// The keys of a combination with Super (Windows), which is the system's: a screenshot's
+/// Shift+Super+PrintScreen. The scripts have no code for Super, so they would take its
+/// Shift, let go, for Shift tapped alone, and vanilla centers the camera on that.
+#[derive(Default)]
+pub struct SystemCombo {
+	/// Super is down.
+	on: bool,
+	/// The game's keys down.
+	down: HashSet<KeyCode>,
+	/// The combination's keys down: their releases aren't the game's either.
+	taken: HashSet<KeyCode>,
+}
+
+/// What a key event is to the game (see [`SystemCombo`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Taken {
+	/// The game's.
+	No,
+	/// The system's: the game doesn't get it.
+	Yes,
+	/// The system's, and the game is to forget the keys it holds, with no release.
+	Forget,
+}
+
+impl SystemCombo {
+	/// Whether the system takes this key event; `held` is whether Super is down by the
+	/// window system's word (its release may have come while another window had the
+	/// keyboard).
+	pub fn takes(&mut self, key: KeyCode, down: bool, held: bool) -> Taken {
+		// Command is the page's on a Mac (see `modifier`).
+		if cfg!(target_os = "macos") {
+			return Taken::No;
+		}
+		if matches!(key, KeyCode::SuperLeft | KeyCode::SuperRight) {
+			let starts = down && !self.on;
+			self.on = down;
+			if starts {
+				self.taken.extend(self.down.drain());
+				return Taken::Forget;
+			}
+			return Taken::Yes;
+		}
+		self.on &= held;
+		if !down {
+			self.down.remove(&key);
+			return if self.taken.remove(&key) { Taken::Yes } else { Taken::No };
+		}
+		if self.on {
+			self.taken.insert(key);
+			return Taken::Yes;
+		}
+		self.taken.remove(&key);
+		self.down.insert(key);
+		Taken::No
+	}
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[cfg(not(target_os = "macos"))]
+	#[test]
+	fn a_combination_with_super_is_the_systems() {
+		use KeyCode::{PrintScreen, ShiftLeft, SuperLeft};
+		// Shift+Super+PrintScreen, let go in either order.
+		for last in [[SuperLeft, ShiftLeft], [ShiftLeft, SuperLeft]] {
+			let mut combo = SystemCombo::default();
+			assert_eq!(combo.takes(ShiftLeft, true, false), Taken::No);
+			assert_eq!(combo.takes(SuperLeft, true, false), Taken::Forget);
+			assert_eq!(combo.takes(PrintScreen, true, true), Taken::Yes);
+			assert_eq!(combo.takes(PrintScreen, false, true), Taken::Yes);
+			assert_eq!(combo.takes(last[0], false, true), Taken::Yes);
+			assert_eq!(combo.takes(last[1], false, last[1] == SuperLeft), Taken::Yes);
+			// Shift alone is the game's again.
+			assert_eq!(combo.takes(ShiftLeft, true, false), Taken::No);
+			assert_eq!(combo.takes(ShiftLeft, false, false), Taken::No);
+		}
+	}
+
+	#[cfg(not(target_os = "macos"))]
+	#[test]
+	fn super_let_go_in_another_window_takes_no_more_keys() {
+		let mut combo = SystemCombo::default();
+		assert_eq!(combo.takes(KeyCode::SuperLeft, true, false), Taken::Forget);
+		assert_eq!(combo.takes(KeyCode::KeyC, true, false), Taken::No);
+		assert_eq!(combo.takes(KeyCode::KeyC, false, false), Taken::No);
+	}
+
+	#[test]
+	fn a_key_pressed_in_another_window_is_released_in_the_game() {
+		assert_eq!(SystemCombo::default().takes(KeyCode::KeyC, false, false), Taken::No);
+	}
 
 	#[test]
 	fn codes_vanilla_tests_for() {
