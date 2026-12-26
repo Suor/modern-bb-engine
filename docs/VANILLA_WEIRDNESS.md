@@ -37,6 +37,11 @@ garbage, or crash the game.
 tile learns of it (`squirrel-bb/src/native/map_epoch.rs`). The same for the world's tiles
 and paths.
 
+**Off the map** (never placed, removed) an entity's `getTile()` is a null pointer, not null:
+an object of `ID` 0, as no tile on a map has. `isSameTileAs` takes it, reading `Items` or
+`Coords` crashes the game. MSU goes by that 0. bb: the same object, a script error where the
+original crashes; a tile's `ID` is its index plus one.
+
 **Who does it:** Background Bonuses 1.16.1, its druid (`StartTile`): the next battle hangs here
 at its start. A mod must forget the tile in `onCombatFinished`.
 

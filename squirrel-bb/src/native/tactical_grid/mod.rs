@@ -444,6 +444,12 @@ pub(crate) fn tile_handle(grid: &Grid, vm: &SQVM, id: usize) -> Option<SqStrongR
 	Some(class.instantiate(vm, handle))
 }
 
+/// A script handle to no tile, a unit's off the map.
+pub(crate) fn nowhere(grid: &Grid, vm: &SQVM) -> Option<SqStrongRef> {
+	let class = grid.borrow().class.clone()?;
+	Some(class.instantiate(vm, TileHandle::nowhere(grid)))
+}
+
 /// The tile id behind a script tile handle: `None` if `value` isn't one, the error
 /// `native` raises if it is a tile of a map that no longer exists.
 pub(crate) fn tile_id_of(grid: &Grid, vm: &SQVM, value: &SqStrongRef, native: &str) -> Option<Result<usize, String>> {

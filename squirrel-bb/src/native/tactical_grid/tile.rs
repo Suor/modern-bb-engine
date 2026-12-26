@@ -19,6 +19,9 @@ pub(crate) struct TileHandle {
 	epoch: MapEpoch,
 }
 
+/// The index of the tile a unit off the map answers.
+const NOWHERE: usize = usize::MAX;
+
 impl TileHandle {
 	/// A handle to tile `id` of the map `g` (`grid`, borrowed) is now.
 	pub(crate) fn new(grid: &Grid, g: &TacticalGridState, id: usize) -> Self {
@@ -29,10 +32,23 @@ impl TileHandle {
 		let epoch = grid.borrow().epoch;
 		TileHandle { grid: grid.clone(), id, epoch }
 	}
+	/// What `getTile` answers for a unit off the map: an object of `ID` 0, a null pointer
+	/// in the original, which compares as such and crashes on anything it has to read.
+	pub(crate) fn nowhere(grid: &Grid) -> Self {
+		Self::live(grid, NOWHERE)
+	}
+	/// The script's `ID`. The original's is the tile's address, so no tile on a map has 0:
+	/// mods take that for a unit off the map.
+	fn script_id(&self) -> Result<i64, String> {
+		if self.id == NOWHERE { Ok(0) } else { self.id("TacticalTile.ID").map(|id| id as i64 + 1) }
+	}
 	/// The tile's index in `g` (the map, borrowed), or the error `native` raises if the
-	/// handle is of a map that no longer exists.
+	/// handle is of a map that no longer exists or of no tile.
 	#[inline]
 	pub(crate) fn id_in(&self, g: &TacticalGridState, native: &str) -> Result<usize, String> {
+		if self.id == NOWHERE {
+			return Err(format!("{native}: the tile of an entity that isn't on the map (the original crashes here)"));
+		}
 		self.epoch.check(g.epoch, native, "tile")?;
 		Ok(self.id)
 	}
@@ -268,7 +284,7 @@ pub(super) fn build_class(vm: &mut SQVM) -> SqClass<TileHandle> {
 	b = ro!(b, "IsCorpseSpawned", |d: &TacticalTileData| d.is_corpse_spawned, bool);
 	b = ro!(b, "IsDiscovered", |d: &TacticalTileData| d.is_discovered, bool);
 	b = rw!(b, "IsContainingItemsFlipped", is_containing_items_flipped, bool);
-	b = b.property_ro_try("ID", |t: &TileHandle| t.id(member!("ID")).map(|id| id as i64));
+	b = b.property_ro_try("ID", TileHandle::script_id);
 	// The axial coords (`Coords.X`/`Coords.Y`) as plain fields.
 	b = ro!(b, "X", |d: &TacticalTileData| d.q, i64);
 	b = ro!(b, "Y", |d: &TacticalTileData| d.r, i64);
@@ -378,6 +394,9 @@ pub(super) fn build_class(vm: &mut SQVM) -> SqClass<TileHandle> {
 		})
 		.method("isSameTileAs", |t: &mut TileHandle, other: Native<TileHandle>| -> Result<bool, String> {
 			const NAME: &str = member!("isSameTileAs");
+			if t.id == NOWHERE || other.0.id == NOWHERE {
+				return Ok(t.id == other.0.id);
+			}
 			let g = t.grid.borrow();
 			Ok(t.id_in(&g, NAME)? == other.0.id_in(&g, NAME)?)
 		})

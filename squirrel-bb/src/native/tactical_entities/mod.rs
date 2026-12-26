@@ -10,7 +10,7 @@
 //! lifecycle: tactical entities live in rosters (not at world `(q,r)` tiles), start with
 //! no faction (0, whatever roster creates them; scripts then call `setFaction`, as
 //! probed in the original 2026-10-13), and they are not placed on the world map
-//! (`getTile` → null, `isPlacedOnMap` → false).
+//! (`getTile` → a tile of `ID` 0, `isPlacedOnMap` → false).
 //!
 //! Skills/items/backgrounds run as REAL script classes (mod + seed fidelity); only the
 //! visual surface (sprites/overlay) is inert. Host-owned: **[`clear`](TacticalEntities::clear)

@@ -51,7 +51,8 @@ fn a_head_lands_next_door_and_clears_with_its_tile() {
 		 for (local d = 0; d < 6; d++) if (t.hasNextTile(d)) { local n = t.getNextTile(d); if (n.Properties.has(\"IsHeadSpawned\")) { ::__marked = n.ID; ::__markedTile <- n; ::__count++; } }\n \
 		 if (t.Properties.has(\"IsHeadSpawned\")) ::__count += 100;",
 	);
-	let (from, marked) = (int(&engine, "__from"), int(&engine, "__marked"));
+	// The scene's tiles go by index, a script's ID is one more.
+	let (from, marked) = (int(&engine, "__from") - 1, int(&engine, "__marked") - 1);
 	assert_eq!(int(&engine, "__count"), 1, "one neighbour marked, not its own tile");
 	assert!(marked >= 0 && marked != from);
 	let layer = SqTable::root(engine.vm()).get::<String>("__layer").expect("the layer");

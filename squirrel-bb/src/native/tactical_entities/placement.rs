@@ -252,13 +252,16 @@ fn occupied_spawn_context(vm: &SQVM, path: &str, occupant: &SqStrongRef) -> Stri
 	format!("  spawned {path} onto a {class}; script stack: {}", stack.join(" <- "))
 }
 
-/// The tile handle unit `idx` stands on, if placed.
+/// The handle of the tile unit `idx` stands on, or of [none](tactical_grid::nowhere) off the map.
 pub(super) fn tile_of(m: &Machine, vm: &SQVM, idx: usize) -> Option<SqStrongRef> {
 	let (grid, tile) = {
 		let machine = m.borrow();
-		(machine.grid.clone()?, machine.units[idx].tile?)
+		(machine.grid.clone()?, machine.units[idx].tile)
 	};
-	tactical_grid::tile_handle(&grid, vm, tile)
+	match tile {
+		Some(tile) => tactical_grid::tile_handle(&grid, vm, tile),
+		None => tactical_grid::nowhere(&grid, vm),
+	}
 }
 
 /// A script path as `this.new` takes it (`spawnObject` paths omit `scripts/`).

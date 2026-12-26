@@ -25,6 +25,7 @@ No mod can rely on the original's behaviour in these cases.
 | `Music.isPlaying()` before any music has started | Crashes | Returns false | Only mods that ask that early |
 | `Time.clearEvents()` called from a scheduled event | Crashes (also a load started from one) | Raises a script error and clears nothing | Only mods that crash the original |
 | `Tactical.getTileSquare` off the battle map | Crashes; vanilla's road builder can reach it (rarely) | Gives the nearest tile on the map and logs a warning | No |
+| Reading the tile of an entity off the battle map: `getTile().Items`, `Coords`, … | Crashes: the tile is a null pointer, of `ID` 0 ([more](VANILLA_WEIRDNESS.md#w1-a-tile-kept-from-an-earlier-battle-is-another-tile-of-this-one)) | `ID` is 0 too, the rest raises a script error | Only mods that crash the original |
 | Reading a world tile's `Properties`, a brush's `ID` | Crashes | Raises a script error ("does not exist") | Only mods that crash the original |
 | A brush object used after its sprite is gone | Crashes | Still holds its `Name` and `TextureName` | Only mods that crash the original |
 | A tile or a path kept past its map: a battle's in a later battle, a world's after another campaign loads | A pointer into freed memory: some tile of the new map, which one is up to the memory, or garbage, or a crash ([more](VANILLA_WEIRDNESS.md#w1-a-tile-kept-from-an-earlier-battle-is-another-tile-of-this-one)) | Raises a script error saying the map is gone | Yes: a mod that keeps one by mistake seems to work in the original |

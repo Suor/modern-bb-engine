@@ -1435,7 +1435,8 @@ fn build_world_tile_class(vm: &mut SQVM) -> SqClass<TileHandle> {
 	b = scalar!(b, "IsDiscovered", is_discovered, bool);
 	b = scalar!(b, "HasRiver", has_river, bool);
 	// ro scalar fields
-	b = ro_scalar!(b, "ID", |d: &TileData| d.id as i64, i64);
+	// Never 0: the tile's address in the original.
+	b = ro_scalar!(b, "ID", |d: &TileData| d.id as i64 + 1, i64);
 	b = ro_scalar!(b, "X", |d: &TileData| d.q, i64);
 	b = ro_scalar!(b, "Y", |d: &TileData| d.r, i64);
 	// The road byte (`+0x1e`) isn't 0 (`0x4fa5b0`); writing it sets or clears its bit

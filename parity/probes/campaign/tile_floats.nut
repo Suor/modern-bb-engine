@@ -1,6 +1,7 @@
 // mode: campaign seed=tilefloats
 // Tactical.getTileSquare and getTile(x, y) given floats, in a battle against bandits, the AI
-// paused: which tile the original takes (Hardened's map info passes them Math.ceil's floats). A group of its own:
+// paused: which tile the original takes (Hardened's map info passes them Math.ceil's floats). Then the
+// tiles' IDs: 0 is of no tile on a map, only of a unit off it (MSU goes by that). A group of its own:
 // it fights, and waits (`BbProbe.DeferDone`).
 
 ::BbProbe.DeferDone = true;
@@ -67,6 +68,28 @@
 			});
 		}
 	},
+	function ids( _name, _map )
+	{
+		local size = _map.getMapSize(), seen = {}, same = 0, zeros = 0;
+		for (local x = 0; x < size.X; x++)
+			for (local y = 0; y < size.Y; y++)
+			{
+				local id = _map.getTileSquare(x, y).ID;
+				if (id in seen) same++;
+				if (id == 0) zeros++;
+				seen[id] <- true;
+			}
+		p(_name + " tiles of an ID seen before, of 0", @() same + ", " + zeros);
+	},
+	function offMap()
+	{
+		local e = ::World.getPlayerRoster().create("scripts/entity/tactical/player");
+		p("off the map: placed", @() e.isPlacedOnMap());
+		p("off the map: getTile", @() typeof e.getTile());
+		p("off the map: ID", @() e.getTile().ID);
+		p("off the map: the corner's", @() e.getTile().isSameTileAs(::Tactical.getTileSquare(0, 0)));
+		p("off the map: its own", @() e.getTile().isSameTileAs(e.getTile()));
+	},
 	function wait( _ )
 	{
 		local P = ::__tileFloats, up = ("State" in ::Tactical) && ::Tactical.State != null;
@@ -89,6 +112,9 @@
 			P.p("getTile(10.7, 12.2)", @() at(::Tactical.getTile(10.7, 12.2)));
 			P.p("getTile(10.5, 12.99)", @() at(::Tactical.getTile(10.5, 12.99)));
 			P.pathCosts();
+			P.ids("battle", ::Tactical);
+			P.ids("world", ::World);
+			P.offMap();
 		}
 		else P.p("battle", @() "ERROR the battle never began");
 		::BbProbe.done();
