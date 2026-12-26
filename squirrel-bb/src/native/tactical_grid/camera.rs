@@ -92,10 +92,18 @@ impl CameraState {
 
 	/// Keep a gliding camera's view on a `width` × `height` map: between the tiles at
 	/// axial `(-2, -2)` and `(width + 1, height - width / 2 + 1)` (`0x4cf65d`).
-	pub fn bound_to_map(&mut self, width: i64, height: i64) {
-		let Some(c) = self.glide.as_mut() else { return };
+	/// It starts there unzoomed, in the middle: at axial `(width / 2, (height - width / 2) / 2)`.
+	pub fn start_on_map(&mut self, width: i64, height: i64) {
+		let q = width / 2;
+		let middle = super::tile_pos(q, (height - q) / 2 + q / 2);
+		let Some(c) = self.glide.as_mut() else {
+			(self.zoom, self.pos) = (1.0, middle);
+			return;
+		};
 		let [x0, y0, x1, y1] = map_bounds(width, height);
 		c.set_bounds((x0, y0), (x1, y1));
+		c.set_zoom(1.0);
+		c.set_pos((middle.0 as f32, middle.1 as f32));
 	}
 
 	/// What the overlays' placing reads of the camera on a `screen`-sized screen, over
@@ -170,7 +178,7 @@ fn entity_pos(vm: &SQVM, entity: &TacticalEntity) -> Option<(f64, f64)> {
 /// The lowest and highest camera levels: the range a battle gives its camera
 /// (disassembled, 0x4cebad).
 const MIN_LEVEL: i64 = 0;
-const MAX_LEVEL: i64 = 3;
+pub(super) const MAX_LEVEL: i64 = 3;
 
 /// The camera's level after `Level = level` or `climbBy`: kept in its range, as the
 /// original's setter (0x4be200) and `climbBy` (0x4be4c0) keep it.
@@ -512,7 +520,23 @@ pub(super) fn instance(vm: &SQVM, class: &SqClass<CameraHandle>, grid: &Grid) ->
 
 #[cfg(test)]
 mod tests {
-	use super::{TacticalGridState, best_level, highest_level};
+	use super::{BattleCamera, CameraState, TacticalGridState, best_level, highest_level};
+
+	/// Where the original's camera was, on a 1920x1080 screen.
+	#[test]
+	fn a_battle_starts_in_the_middle_of_its_map_unzoomed() {
+		let mut c = CameraState::default();
+		c.set_mode(BattleCamera::Glides);
+		for (w, h, middle) in [(32, 32, (2000.0, 1320.0)), (34, 35, (2120.0, 1440.0)), (31, 29, (1880.0, 1200.0))] {
+			c.start_on_map(w, h);
+			let glide = c.glide.as_mut().unwrap();
+			glide.zoom_to(2.0, 1.0);
+			glide.update(0.5, 0.0);
+			c.start_on_map(w, h);
+			c.glide.as_mut().unwrap().update(0.5, 0.0);
+			assert_eq!((c.zoom(), c.pos()), (1.0, middle));
+		}
+	}
 
 	#[test]
 	fn levels_follow_the_map() {

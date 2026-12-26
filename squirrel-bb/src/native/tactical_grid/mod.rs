@@ -314,7 +314,7 @@ impl TacticalGridState {
 			.collect();
 		self.moving.clear();
 		if self.width > 0 && self.height > 0 {
-			self.camera.bound_to_map(self.width, self.height);
+			self.camera.start_on_map(self.width, self.height);
 		}
 	}
 }
@@ -757,7 +757,11 @@ impl TacticalGrid {
 		};
 		let clear_scene = {
 			let g = self.grid.clone();
-			vm.make_closure(move || g.borrow_mut().reset(0, 0))
+			vm.make_closure(move || {
+				let mut g = g.borrow_mut();
+				g.reset(0, 0);
+				g.camera.level = camera::MAX_LEVEL;
+			})
 		};
 		let get_map_size = {
 			let g = self.grid.clone();

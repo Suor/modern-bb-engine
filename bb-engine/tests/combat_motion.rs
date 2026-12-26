@@ -94,10 +94,19 @@ fn a_unit_hops_to_its_destination_over_time() {
 	let (x, y) = (target[0] as i64, target[1] as i64);
 	engine.run_script("::__mover <- ::Tactical.TurnSequenceBar.getActiveEntity();", "mover").unwrap();
 	let id = player::eval_i64(&engine, "::__mover.getID()").unwrap().unwrap();
-	let from = numbers(&player::eval_string(&engine, SAMPLE).unwrap().unwrap());
 	let dest = player::eval_string(&engine, &format!("::Tactical.getTileSquare({x}, {y}).Pos.X + \" \" + ::Tactical.getTileSquare({x}, {y}).Pos.Y + \" \" + ::Tactical.getTileSquare({x}, {y}).ID")).unwrap().unwrap();
 	let dest = numbers(&dest);
 	assert!(player::move_to(&engine, x, y).unwrap(), "set off to ({x}, {y})");
+
+	// Early in a battle it sets off some frames after the click.
+	let travelling = || player::eval_i64(&engine, "::Tactical.getNavigator().isTravelling(::__mover) ? 1 : 0").unwrap() == Some(1);
+	for _ in 0..60 {
+		if travelling() {
+			break;
+		}
+		harness::run_frame(&engine, 1000.0 / 60.0).unwrap();
+	}
+	let from = numbers(&player::eval_string(&engine, SAMPLE).unwrap().unwrap());
 
 	// Every frame until it has landed.
 	let mut frames = Vec::new();
@@ -105,7 +114,7 @@ fn a_unit_hops_to_its_destination_over_time() {
 		harness::run_frame(&engine, 1000.0 / 60.0).unwrap();
 		let s = numbers(&player::eval_string(&engine, SAMPLE).unwrap().unwrap());
 		let flying = engine.tactical_scene().entities.iter().find(|e| e.id == id).is_some_and(|e| e.flying);
-		let moving = player::eval_i64(&engine, "::Tactical.getNavigator().isTravelling(::__mover) ? 1 : 0").unwrap() == Some(1);
+		let moving = travelling();
 		frames.push((s, flying, moving));
 		if !moving {
 			break;

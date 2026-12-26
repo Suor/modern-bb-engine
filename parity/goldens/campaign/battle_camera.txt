@@ -1,0 +1,10 @@
+# captured 2026-12-26 from Battle Brothers 1.5.2.3 (vanilla + zzz_bbtales_runner.zip)
+PROBE battle_camera.32x32 = string zoom 1 level 1 pos 2000 1320
+PROBE battle_camera.33x33 = string zoom 1 level 1 pos 2000 1320
+PROBE battle_camera.40x28 = string zoom 1 level 1 pos 2480 1160
+PROBE battle_camera.34x35 = string zoom 1 level 1 pos 2120 1440
+PROBE battle_camera.31x29 = string zoom 1 level 1 pos 1880 1200
+PROBE battle_camera.42x33 = string zoom 1 level 1 pos 2600 1360
+PROBE battle_camera.38x41 = string zoom 1 level 1 pos 2360 1680
+PROBE battle_camera.35x30 = string zoom 1 level 1 pos 2120 1200
+PROBE battle_camera.cleared = string zoom 1 level 3 pos 2120 1200
