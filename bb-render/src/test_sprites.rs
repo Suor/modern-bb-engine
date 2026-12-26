@@ -9,7 +9,19 @@ use crate::sprite::Quad;
 
 /// The test sprites; `anim` has three frames, and `pole` is the spetum's weapon icon's
 /// shape: its 68×128 picture off its anchor, its offset and its pivot.
-pub const NAMES: [&str; 9] = ["tile", "unit", "rock", "mark", "step", "icon", "anim", "drop", "pole"];
+pub const NAMES: [&str; 12] =
+	["tile", "unit", "rock", "mark", "step", "icon", "anim", "drop", "pole", "blood", "grass", "bush_front"];
+
+/// The depth bias the game's brush of the kind has.
+fn depth_bias(name: &str) -> i8 {
+	match name {
+		"blood" => 32,
+		"grass" => 14,
+		"bush_front" => -40,
+		"step" => -64,
+		_ => 0,
+	}
+}
 
 /// `icon_spetum_01`'s frame rect, offset and pivot, as the installed brush has them.
 pub const POLE: ([f32; 4], (i16, i16), [f32; 2]) = ([-55.0, 13.0, -64.0, 64.0], (0, 35), [0.0, -50.0]);
@@ -31,7 +43,7 @@ pub fn registry() -> SpriteRegistry {
 			height: 2,
 			offset_x: offset.0,
 			offset_y: offset.1,
-			depth_bias: 0,
+			depth_bias: depth_bias(NAMES[i]),
 			frame_time_ms: 100,
 			unknown_pause: [0, 0],
 			rotation_speed: 0.0,

@@ -21,7 +21,7 @@
 //! highlighter's mark, if the tile has one (`0x55ac88`).
 //!
 //! What stands and lies on a tile (its details, pools, units and objects with their
-//! bars, footsteps, splats) draws right after that tile, before the next one: the tile
+//! bars, footsteps, splats; their order: [`draw_dressing`]) draws right after that tile, before the next one: the tile
 //! node draws its child layer's list for each tile inside the tile loop (`0x55afc9` →
 //! `0x55d480`), and only for a tile not above the camera's level. Nothing is depth
 //! tested (the GL device's depth mode, `0x52fc00`, is never set to anything but off), so
@@ -31,8 +31,8 @@
 
 use bb_assets::SpriteRegistry;
 use squirrel_bb::scene::tactical::{
-	SceneEffect, SceneOverlay, ScenePathStep, ScenePool, SceneRainSplat, SceneTacticalEntity, SceneTacticalTile,
-	TacticalScene,
+	SceneEffect, SceneOverlay, ScenePathStep, ScenePool, SceneRainSplat, SceneTacticalDetail, SceneTacticalEntity,
+	SceneTacticalTile, TacticalScene,
 };
 
 use crate::sprite::Quad;
@@ -402,76 +402,100 @@ struct OnTile<'a> {
 	splats: Vec<&'a SceneRainSplat>,
 }
 
-/// A tile's details and what stands on it, each entity followed by its overlay (the
+/// The key of units and objects in their tile's list (`0x4cf90f`, `0x4cfcc0`): over corpse
+/// parts (-18 and up), under the front of what hides a unit (-40).
+const STANDING_KEY: i32 = -32;
+/// A rain splat's (`0x4e1920`).
+const SPLAT_KEY: i32 = -100;
+
+/// One thing of a tile's list.
+enum Lying<'a> {
+	Detail(&'a SceneTacticalDetail),
+	Pool(&'a ScenePool),
+	Entity(&'a SceneTacticalEntity),
+	Step(&'a ScenePathStep),
+	Splat(&'a SceneRainSplat),
+}
+
+/// A tile's details and what stands on it, in one list by key, larger first, equal ones
+/// as they come (sorted as each is attached, `0x55d979`, by `0x55d170`). The key of a
+/// detail, a pool and a footstep is its brush's depth bias.
+/// Each entity is followed by its overlay (the
 /// original draws a unit's bars with it, `0x4c3547`, so a unit in front covers the
 /// bars of one behind), the overlay at `overlay_level`. On a tile the player can't see,
 /// what isn't visible in the fog (units) isn't drawn (`0x4c30eb`), and the rest is
 /// desaturated; but a unit off the map drawn in the tile's place has no tile for the
 /// fog to hide it by (`0x4c30eb` skips only with a tile), nor for the occlusion fade,
 /// and no bars.
-/// Then the path's footsteps on the tile, and the rain's splats.
 fn draw_dressing(b: &mut Builder, tile: &SceneTacticalTile, on: &OnTile, fade: Fade, overlay_level: u32) {
-	let (x, y) = (tile.pos.0 as f32, tile.pos.1 as f32 + tile.level as f32 * LEVEL_H);
 	let level = tile.level.max(0) as u32;
 	let hidden = if tile.visible { 1.0 } else { FOGGED_SATURATION };
-	for detail in &tile.details {
-		let [a, r, g, b_] = detail.color.to_be_bytes();
-		let look = Look {
-			scale: detail.scale,
-			flipped: detail.mirrored,
-			alpha: f32::from(a),
-			rotation: detail.rotation,
-			tint: [r, g, b_],
-		};
-		let anchor = [x + detail.offset.0, y + detail.offset.1];
-		b.placed_frame(&detail.brush, detail.frame, anchor, detail.brush_offset, look, detail.saturation * hidden, level);
-	}
-	// The pools on the ground (`spawnPoolEffect`), under what stands there.
-	for pool in &on.pools {
-		let [a, r, g, b_] = pool.color.to_be_bytes();
-		let look = Look {
-			scale: pool.scale,
-			flipped: pool.mirrored,
-			alpha: f32::from(a),
-			rotation: pool.rotation,
-			tint: [r, g, b_],
-		};
-		b.placed(&pool.brush, [pool.pos.0, pool.pos.1], look, pool.saturation * hidden, level);
-	}
-	for entity in on.standing.iter().filter(|e| tile.visible || e.visible_in_fog || e.off_map) {
-		if entity.off_map {
+	let sprites = b.sprites;
+	let bias = |brush: &str| sprites.get(brush).map_or(0, |(_, s)| i32::from(s.depth_bias));
+	let mut list: Vec<(i32, Lying)> = Vec::new();
+	list.extend(tile.details.iter().map(|d| (bias(&d.brush), Lying::Detail(d))));
+	list.extend(on.pools.iter().map(|p| (bias(&p.brush), Lying::Pool(p))));
+	let shown = on.standing.iter().filter(|e| tile.visible || e.visible_in_fog || e.off_map);
+	list.extend(shown.map(|e| (STANDING_KEY, Lying::Entity(e))));
+	list.extend(on.steps.iter().map(|s| (bias(&s.brush), Lying::Step(s))));
+	list.extend(on.splats.iter().map(|s| (SPLAT_KEY, Lying::Splat(s))));
+	list.sort_by_key(|(key, _)| std::cmp::Reverse(*key));
+	for (_, lying) in list {
+		match lying {
+			Lying::Detail(detail) => {
+				let (x, y) = (tile.pos.0 as f32, tile.pos.1 as f32 + tile.level as f32 * LEVEL_H);
+				let [a, r, g, b_] = detail.color.to_be_bytes();
+				let look = Look {
+					scale: detail.scale,
+					flipped: detail.mirrored,
+					alpha: f32::from(a),
+					rotation: detail.rotation,
+					tint: [r, g, b_],
+				};
+				let anchor = [x + detail.offset.0, y + detail.offset.1];
+				let saturation = detail.saturation * hidden;
+				b.placed_frame(&detail.brush, detail.frame, anchor, detail.brush_offset, look, saturation, level);
+			}
+			Lying::Pool(pool) => {
+				let [a, r, g, b_] = pool.color.to_be_bytes();
+				let look = Look {
+					scale: pool.scale,
+					flipped: pool.mirrored,
+					alpha: f32::from(a),
+					rotation: pool.rotation,
+					tint: [r, g, b_],
+				};
+				b.placed(&pool.brush, [pool.pos.0, pool.pos.1], look, pool.saturation * hidden, level);
+			}
 			// Its bars aren't drawn either (verified against the original).
-			draw_entity_sprites(b, entity, None, 1.0, level);
-			continue;
+			Lying::Entity(entity) if entity.off_map => draw_entity_sprites(b, entity, None, 1.0, level),
+			Lying::Entity(entity) => {
+				draw_entity_sprites(b, entity, Some(fade), hidden, level);
+				if let Some(overlay) = &entity.overlay {
+					draw_overlay(b, entity, overlay, overlay_level);
+				}
+			}
+			// It draws on any tile at full colour, unlike a unit (`0x4ba2f0`).
+			Lying::Step(step) => {
+				let [a, r, g, b_] = step.color.to_be_bytes();
+				let look = Look {
+					alpha: f32::from(a),
+					tint: [r, g, b_],
+					..Look::PLAIN
+				};
+				b.placed(&step.brush, [step.pos.0 as f32, step.pos.1 as f32], look, 1.0, level);
+			}
+			Lying::Splat(splat) => {
+				let [a, r, g, b_] = splat.color.to_be_bytes();
+				let look = Look {
+					scale: splat.scale,
+					alpha: f32::from(a),
+					tint: [r, g, b_],
+					..Look::PLAIN
+				};
+				b.placed_frame(&splat.brush, splat.frame, [splat.pos.0, splat.pos.1], None, look, 1.0, level);
+			}
 		}
-		draw_entity_sprites(b, entity, Some(fade), hidden, level);
-		if let Some(overlay) = &entity.overlay {
-			draw_overlay(b, entity, overlay, overlay_level);
-		}
-	}
-	// A footstep sorts after what stands on its tile: the tile's list goes by key,
-	// larger first (`0x55d170`), and a footstep's key is its brush's depth bias (-64)
-	// where a unit's or an object's is 0. It draws on any tile at full colour, unlike a
-	// unit (`0x4ba2f0`).
-	for step in &on.steps {
-		let [a, r, g, b_] = step.color.to_be_bytes();
-		let look = Look {
-			alpha: f32::from(a),
-			tint: [r, g, b_],
-			..Look::PLAIN
-		};
-		b.placed(&step.brush, [step.pos.0 as f32, step.pos.1 as f32], look, 1.0, level);
-	}
-	// A rain splat is attached to the tile under it, key -100: after the footsteps.
-	for splat in &on.splats {
-		let [a, r, g, b_] = splat.color.to_be_bytes();
-		let look = Look {
-			scale: splat.scale,
-			alpha: f32::from(a),
-			tint: [r, g, b_],
-			..Look::PLAIN
-		};
-		b.placed_frame(&splat.brush, splat.frame, [splat.pos.0, splat.pos.1], None, look, 1.0, level);
 	}
 }
 
@@ -1304,6 +1328,47 @@ mod tests {
 		assert_eq!(quads[splat].color[3], 0xc0);
 		assert_eq!(names.last(), Some(&"drop"), "the rain over the map: {names:?}");
 		assert_eq!(quads.last().map(|q| q.color[3]), Some(0x60));
+	}
+
+	/// Whatever the order they were spawned in: grass stands in the blood, the front of a
+	/// bush covers the unit hidden in it.
+	#[test]
+	fn what_lies_on_a_tile_draws_by_its_brushs_depth() {
+		let detail = |brush: &str| SceneTacticalDetail {
+			brush: brush.into(),
+			flags: 0,
+			mirrored: false,
+			offset: (0.0, 0.0),
+			brush_offset: None,
+			rotation: 0.0,
+			scale: 1.0,
+			saturation: 1.0,
+			color: 0xffff_ffff,
+			frame: 0,
+		};
+		let mut ground = tile(0, true);
+		ground.details = ["bush_front", "grass", "blood"].map(detail).into();
+		let pool = ScenePool {
+			tile: 0,
+			brush: "blood".into(),
+			pos: (0.0, 0.0),
+			scale: 1.0,
+			rotation: 0.0,
+			mirrored: false,
+			color: 0xffff_ffff,
+			saturation: 1.0,
+		};
+		let scene = TacticalScene {
+			width: 1,
+			height: 1,
+			tiles: vec![ground],
+			pools: vec![pool],
+			entities: vec![entity(1, 0, "unit", false, false)],
+			..TacticalScene::default()
+		};
+		let quads = quads_of(&scene);
+		let lying: Vec<&str> = quads.iter().map(name_of).filter(|n| *n != "tile").collect();
+		assert_eq!(lying, ["blood", "blood", "grass", "unit", "bush_front"]);
 	}
 
 	/// A column of tiles, row 0 at the front, with the camera at `camera_level`.
