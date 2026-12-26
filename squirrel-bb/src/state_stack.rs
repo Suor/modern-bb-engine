@@ -45,13 +45,13 @@ struct Child {
 struct Root {
 	id: i64,
 	state: SqStrongRef,
-	/// Hidden through its `onInit`, shown from then on (see [`RootState::boot`]).
-	hidden: bool,
+	/// Hidden through its `onInit`, shown right after (see [`RootState::boot`]).
+	frame: FrameHook,
 }
 
-/// A state's per-frame hooks. Like the original, `onUpdate` and `onRender` are captured
-/// when the state is registered (replacing them on the instance later has no effect),
-/// and only a state that isn't hidden runs them (both probed 2026-10-13).
+/// A state's hooks and whether it is shown. Like the original, the hooks are captured when
+/// the state is registered (replacing them on the instance later has no effect), and only
+/// a state that isn't hidden runs `onUpdate` and `onRender` (both probed 2026-10-13).
 ///
 /// A child starts hidden: it updates, renders and gets input only once it `show()`s
 /// itself (vanilla's do at the end of their `init()`). In the original, `isVisible()`
@@ -60,23 +60,37 @@ struct Root {
 /// is hidden through its `onInit`; the engine shows it (`onShow`) right after
 /// (probed 2026-10-19, see [`RootState::boot`]).
 struct FrameHook {
+	/// Until it has run.
+	on_init: Option<SqStrongRef>,
 	on_update: Option<SqStrongRef>,
 	on_render: Option<SqStrongRef>,
+	on_show: Option<SqStrongRef>,
+	on_hide: Option<SqStrongRef>,
+	on_finish: Option<SqStrongRef>,
 	hidden: bool,
+	/// Its `onInit` hasn't run yet.
+	uninitialized: bool,
+	/// What it was last asked for (`show()` true, `hide()` false) before its `onInit`.
+	asked: Option<bool>,
 }
 
 impl FrameHook {
-	/// Capture `state.onUpdate` and `state.onRender`, bound to the state, which starts
-	/// `hidden` or not.
-	fn capture(vm: &SQVM, state: &SqStrongRef, hidden: bool) -> Self {
+	/// Capture the hooks of `state`, bound to it. It starts hidden.
+	fn capture(vm: &SQVM, state: &SqStrongRef, uninitialized: bool) -> Self {
 		let bound = |name: &str| {
 			let table = state.as_table(vm)?;
 			state.get_member::<SqStrongRef>(vm, name)?.bindenv(vm, &table)
 		};
 		FrameHook {
+			on_init: bound("onInit"),
 			on_update: bound("onUpdate"),
 			on_render: bound("onRender"),
-			hidden,
+			on_show: bound("onShow"),
+			on_hide: bound("onHide"),
+			on_finish: bound("onFinish"),
+			hidden: true,
+			uninitialized,
+			asked: None,
 		}
 	}
 }
@@ -99,8 +113,8 @@ struct Machine {
 	/// The host's listener for a child state shown or hidden (see
 	/// [`RootState::set_visibility_listener`]).
 	visibility_listener: Option<VisibilityListener>,
-	/// Added states whose `onInit` hasn't run yet.
-	pending_init: Vec<SqStrongRef>,
+	/// The identities of added states whose `onInit` hasn't run yet.
+	pending_init: Vec<i64>,
 	methods: Vec<(&'static str, SqStrongRef)>,
 	/// The mouse and key event classes (`onMouseInput` / `onKeyInput`).
 	input: Option<InputClasses>,
@@ -141,17 +155,12 @@ impl Machine {
 			.unwrap_or_default()
 	}
 
-	/// The state with identity `id` (root or a child).
-	fn by_id(&self, id: i64) -> Option<SqStrongRef> {
-		if let Some(root) = &self.root {
-			if root.id == id {
-				return Some(root.state.clone());
-			}
+	/// The hooks of the state with identity `id` (root or a child).
+	fn frame(&mut self, id: i64) -> Option<&mut FrameHook> {
+		if let Some(root) = self.root.as_mut().filter(|r| r.id == id) {
+			return Some(&mut root.frame);
 		}
-		self.children
-			.iter()
-			.find(|c| c.id == id)
-			.map(|c| c.state.clone())
+		self.children.iter_mut().find(|c| c.id == id).map(|c| &mut c.frame)
 	}
 
 	/// The child state registered under `name`.
@@ -171,23 +180,6 @@ impl Machine {
 			.collect()
 	}
 
-	/// Whether the state with identity `id` is visible (not hidden).
-	fn is_visible(&self, id: i64) -> bool {
-		if let Some(root) = self.root.as_ref().filter(|r| r.id == id) {
-			return !root.hidden;
-		}
-		self.children.iter().find(|c| c.id == id).is_some_and(|c| !c.frame.hidden)
-	}
-
-	/// Mark the state with identity `id` hidden or shown.
-	fn set_hidden(&mut self, id: i64, hidden: bool) {
-		if let Some(root) = self.root.as_mut().filter(|r| r.id == id) {
-			root.hidden = hidden;
-		} else if let Some(child) = self.children.iter_mut().find(|c| c.id == id) {
-			child.frame.hidden = hidden;
-		}
-	}
-
 	/// A captured hook of every visible child, in registration order (the root runs no
 	/// frames, see [`Root`]).
 	fn visible_hooks(&self, hook: fn(&FrameHook) -> Option<SqStrongRef>) -> Vec<SqStrongRef> {
@@ -200,9 +192,9 @@ impl Machine {
 	}
 
 	/// Remove the child with identity `id`, returning it (root is never removed).
-	fn remove(&mut self, id: i64) -> Option<SqStrongRef> {
+	fn remove(&mut self, id: i64) -> Option<Child> {
 		let pos = self.children.iter().position(|c| c.id == id)?;
-		Some(self.children.remove(pos).state)
+		Some(self.children.remove(pos))
 	}
 }
 
@@ -213,6 +205,34 @@ fn ignore_missing(result: Result<(), String>) -> Result<(), String> {
 		Err(e) if e.starts_with("no method") => Ok(()),
 		other => other,
 	}
+}
+
+/// Call a captured hook, if the state has it.
+fn call_hook(vm: &SQVM, hook: Option<&SqStrongRef>) -> Result<(), String> {
+	hook.map_or(Ok(()), |h| h.call(vm, ()))
+}
+
+/// `show()` and `hide()`, as the original's: showing a shown state does nothing, hiding a
+/// hidden one runs its `onHide` again, and before the state's `onInit` the last of them only
+/// waits to be done after it, unless the `onInit` shows or hides the state itself.
+fn set_shown(machine: &RefCell<Machine>, vm: &SQVM, id: i64, shown: bool) -> Result<(), String> {
+	let hook = {
+		let mut m = machine.borrow_mut();
+		let Some(frame) = m.frame(id) else { return Ok(()) };
+		if frame.uninitialized {
+			frame.asked = Some(shown);
+			return Ok(());
+		}
+		frame.asked = None;
+		if shown && !frame.hidden {
+			return Ok(());
+		}
+		frame.hidden = !shown;
+		if shown { frame.on_show.clone() } else { frame.on_hide.clone() }
+	};
+	report_visibility(machine, id, shown);
+	let errors = machine.borrow().script_errors;
+	errors.settle(call_hook(vm, hook.as_ref()))
 }
 
 /// Construct `path`, inject the state methods, register it as a child, tell the other
@@ -248,21 +268,30 @@ fn add_child(
 	for sibling in siblings {
 		errors.settle(ignore_missing(sibling.call_method(vm, "onSiblingAdded", (name.to_string(),))))?;
 	}
-	machine.borrow_mut().pending_init.push(child.clone());
+	machine.borrow_mut().pending_init.push(id);
 	Ok(child)
 }
 
 /// Run the queued `onInit`s, including those of states added meanwhile.
 fn init_pending(machine: &Rc<RefCell<Machine>>, vm: &SQVM) -> Result<(), String> {
 	loop {
-		let (next, errors) = {
+		let (id, on_init, errors) = {
 			let mut m = machine.borrow_mut();
 			if m.pending_init.is_empty() {
 				return Ok(());
 			}
-			(m.pending_init.remove(0), m.script_errors)
+			let id = m.pending_init.remove(0);
+			let on_init = m.frame(id).and_then(|frame| {
+				frame.uninitialized = false;
+				frame.on_init.take()
+			});
+			(id, on_init, m.script_errors)
 		};
-		errors.settle(next.call_method(vm, "onInit", ()))?;
+		errors.settle(call_hook(vm, on_init.as_ref()))?;
+		let asked = machine.borrow_mut().frame(id).and_then(|f| f.asked.take());
+		if let Some(shown) = asked {
+			set_shown(machine, vm, id, shown)?;
+		}
 	}
 }
 
@@ -335,23 +364,11 @@ impl RootState {
 		};
 		let show = {
 			let m = self.machine.clone();
-			vm.make_closure(move |vm: &SQVM| -> Result<(), String> {
-				let id = vm.this_identity();
-				m.borrow_mut().set_hidden(id, false);
-				report_visibility(&m, id, true);
-				let (target, errors) = (m.borrow().by_id(id), m.borrow().script_errors);
-				errors.settle(target.map_or(Ok(()), |t| t.call_method(vm, "onShow", ())))
-			})
+			vm.make_closure(move |vm: &SQVM| set_shown(&m, vm, vm.this_identity(), true))
 		};
 		let hide = {
 			let m = self.machine.clone();
-			vm.make_closure(move |vm: &SQVM| -> Result<(), String> {
-				let id = vm.this_identity();
-				m.borrow_mut().set_hidden(id, true);
-				report_visibility(&m, id, false);
-				let (target, errors) = (m.borrow().by_id(id), m.borrow().script_errors);
-				errors.settle(target.map_or(Ok(()), |t| t.call_method(vm, "onHide", ())))
-			})
+			vm.make_closure(move |vm: &SQVM| set_shown(&m, vm, vm.this_identity(), false))
 		};
 		// finish(): a child only gets flagged; the update pass finishes it in its turn
 		// (disassembled). Until then it's still a sibling and still found by `get`.
@@ -365,7 +382,7 @@ impl RootState {
 				}
 				let target = m.borrow_mut().remove(id);
 				let errors = m.borrow().script_errors;
-				errors.settle(target.map_or(Ok(()), |t| t.call_method(vm, "onFinish", ())))
+				errors.settle(target.map_or(Ok(()), |t| call_hook(vm, t.frame.on_finish.as_ref())))
 			})
 		};
 		let send_to_siblings = {
@@ -402,7 +419,9 @@ impl RootState {
 
 		let is_visible = {
 			let m = self.machine.clone();
-			vm.make_closure(move |vm: &SQVM| m.borrow().is_visible(vm.this_identity()))
+			vm.make_closure(move |vm: &SQVM| {
+				m.borrow_mut().frame(vm.this_identity()).is_some_and(|f| !f.hidden)
+			})
 		};
 		// updateScene(): the original updates every scene (sprite animation, and the world
 		// scene's entity thinkers). Headless, only the host's logic updates run.
@@ -443,7 +462,7 @@ impl RootState {
 					let target = m.borrow_mut().remove(id);
 					if let Some(t) = target {
 						let errors = m.borrow().script_errors;
-						errors.settle(t.call_method(vm, "onFinish", ()))?;
+						errors.settle(call_hook(vm, t.frame.on_finish.as_ref()))?;
 					}
 				}
 				Ok(())
@@ -499,15 +518,14 @@ impl RootState {
 		self.machine.borrow_mut().root = Some(Root {
 			id,
 			state: root.clone(),
-			hidden: true,
+			frame: FrameHook::capture(vm, &root, false),
 		});
 		SqTable::root(vm).set("RootState", root.clone());
 		root.call_method(vm, "onInit", ())?;
 		// Then the root is shown, at once: its `onShow` runs right after its `onInit`
 		// returns, before the first update (and so before the `onInit` of the states it
 		// added). Hidden during its `onInit` (`isVisible()` false), shown from then on.
-		self.machine.borrow_mut().set_hidden(id, false);
-		root.call_method(vm, "onShow", ())?;
+		set_shown(&self.machine, vm, id, true)?;
 		// MapGen exists now: the world generator follows the size settings.
 		crate::native::world_size::follow_settings(vm)?;
 		// The engine's first update would run the states the root added.
@@ -588,10 +606,13 @@ impl RootState {
 			let finishing = self.machine.borrow().children.iter().any(|c| c.id == id && c.finishing);
 			if finishing {
 				report_visibility(&self.machine, id, false);
-				let state = self.machine.borrow_mut().remove(id);
-				if let Some(state) = state {
-					self.settle(state.call_method(vm, "onFinish", ()))?;
-				}
+				// In its onFinish the state still has its name and `get` finds it.
+				let on_finish =
+					self.machine.borrow_mut().frame(id).and_then(|f| f.on_finish.clone());
+				let finished = call_hook(vm, on_finish.as_ref());
+				// Named, to be dropped with the machine no longer borrowed.
+				let _state = self.machine.borrow_mut().remove(id);
+				self.settle(finished)?;
 			}
 		}
 		Ok(())
@@ -637,7 +658,8 @@ impl RootState {
 		let targets: Vec<SqStrongRef> = {
 			let m = self.machine.borrow();
 			let children = m.children.iter().rev().filter(|c| !c.frame.hidden).map(|c| c.state.clone());
-			children.chain(m.root.iter().filter(|r| !r.hidden).map(|r| r.state.clone())).collect()
+			let root = m.root.iter().filter(|r| !r.frame.hidden).map(|r| r.state.clone());
+			children.chain(root).collect()
 		};
 		for state in targets {
 			// A hook that threw handled nothing: the next state gets the event.

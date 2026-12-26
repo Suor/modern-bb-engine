@@ -283,6 +283,49 @@ fn an_added_state_waits_hidden_until_it_shows() {
 	root_state.clear();
 }
 
+/// `show()` on a shown state does nothing, `hide()` on a hidden one runs `onHide` again;
+/// before the state's `onInit` the last of them waits for it to return, and hooks replaced
+/// on the instance don't run (`parity/probes/campaign/state_visibility.nut`).
+#[test]
+fn show_runs_on_show_only_from_hidden() {
+	let mut m = sources().0;
+	m.insert(
+		"scripts/states/plain".into(),
+		r#"this.plain <- this.inherit("scripts/states/state", {
+			function onInit() { ::log.push("init visible=" + this.isVisible()); }
+			function onShow() { ::log.push("shown"); }
+			function onHide() { ::log.push("hidden"); }
+		});"#
+			.into(),
+	);
+	let mut vm = SQVM::new(1 << 16);
+	install_natives(&mut vm);
+	let modules = ModuleSystem::new(MemSource(m));
+	modules.install(&mut vm);
+	let root_state = RootState::new(modules.instantiator());
+	root_state.install(&mut vm);
+	vm.run_script("::log <- [];", "setup").expect("setup globals");
+	root_state.boot(&vm, "scripts/root_state").expect("boot");
+	let run = |script: &str| -> Vec<String> {
+		vm.run_script(&format!("::log.clear(); {script}"), "step").expect(script);
+		root_state.init_pending(&vm).expect("init");
+		SqTable::root(&vm).get::<SqArray>("log").expect("::log").to_vec::<String>()
+	};
+	let none: [&str; 0] = [];
+	assert_eq!(
+		run(r#"::plain <- ::RootState.add("Plain", "scripts/states/plain");
+			::plain.hide(); ::plain.show();"#),
+		["init visible=false", "shown"]
+	);
+	assert_eq!(run("::plain.show();"), none);
+	assert_eq!(run("::plain.hide(); ::plain.hide();"), ["hidden", "hidden"]);
+	assert_eq!(
+		run(r#"::plain.onShow = @() ::log.push("replaced"); ::plain.show(); ::plain.show();"#),
+		["shown"]
+	);
+	root_state.clear();
+}
+
 /// The root's own lifecycle at boot, as the original's (probed 2026-10-19, hooks on
 /// root_state through Modern Hooks): `onInit` with the root hidden (`isVisible()`
 /// false), then at once `onShow` with it shown, before the first update and so before

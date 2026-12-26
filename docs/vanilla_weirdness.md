@@ -101,3 +101,25 @@ the empty reply for its answer, logs "Failed to query entity data" and stays loc
 
 **Who does it:** a battle started right after a campaign's load, by bbtales: its runner in the
 original moves the count past 57 at the main menu.
+
+## W6. `show()` on a shown state does nothing, `hide()` on a hidden one runs `onHide` again
+
+A state (`world_state`, `tactical_state`, ...) runs its `onShow` only when `show()` finds it
+hidden. `hide()` runs `onHide` every time (probed 2026-12-26, `campaign/state_visibility`, for
+the root, the menu, the world, a battle and a state of our own). Two more things there:
+
+1. Before the state's `onInit` neither does anything, and `isVisible()` stays false. The last of
+   them is done right after `onInit`, unless `onInit` itself showed or hid the state.
+2. The state's hooks are taken when it is added. An `onShow`, `onHide` or `onFinish` replaced on
+   the instance later (`::RootState.get("WorldState").onShow = ...`) never runs, one replaced in
+   the class before does.
+
+**Vanilla leans on it.** A save loaded from a running campaign ends with `this.show()` on the
+world, which is shown already: its `onShow` doesn't run. From the main menu it does.
+
+**bb:** the same.
+
+**Who does it:** a mod that refreshes something in `world_state.onShow` after a load has it work
+from the main menu and not from a running campaign. The player's view is such a thing: a load
+sets its radius to 1 (`campaign/load_player_view`), which hides everyone until the company's
+next update.
