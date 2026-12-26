@@ -85,3 +85,19 @@ it's told, not only down to its content (`bb-ui/probes/flex_shrink.js`).
 script reads in the very call that built the box is still the browser's own.
 
 **Who does it:** Blazing Deserts+ 0.12, its arena window.
+
+## W5. The page's request 57 gets empty replies meant for nobody
+
+Each call from the page into the scripts (`SQ.call`) has a number, counted from 1, and is
+replied to by it. When a call's script calls back into the page, the original sends extra
+empty replies. In a battle's first turn they all go to number 57, whichever call has it (probed
+2026-12-26, seven battles on two maps; with the count moved by 1, 5, 16 or 72 it's still 57).
+If 57 is the call of the first turn itself (`onEntityEntersFirstSlot`), the turn bar takes
+the empty reply for its answer, logs "Failed to query entity data" and stays locked.
+
+**Why.** Not known: the number looks like a leftover in memory, not like any call's own.
+
+**bb:** each call gets one reply, its own.
+
+**Who does it:** a battle started right after a campaign's load, by bbtales: its runner in the
+original moves the count past 57 at the main menu.
