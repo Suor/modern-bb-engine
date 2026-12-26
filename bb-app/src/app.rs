@@ -20,7 +20,6 @@ use bb_app::display_clock::DisplayClock;
 use bb_app::front::Key;
 use bb_app::game::{Boot, Game, Start, Store};
 use bb_app::game_cursor::CursorShow;
-use bb_app::keys::{SystemCombo, Taken};
 use bb_app::memory_snapshot::MemorySnapshots;
 use bb_app::memory_snapshot::trigger::{self, Trigger};
 use bb_app::mouse_refresh::MouseRefresh;
@@ -278,7 +277,6 @@ struct Running {
 	/// The engine's code each key held down was pressed as: its release comes as the
 	/// same, whatever the layout or NumLock make of it by then.
 	keys_down: HashMap<KeyCode, Option<squirrel_bb::enums::Key>>,
-	system_combo: SystemCombo,
 	/// Steam's API, whose callbacks run once a frame.
 	steam: Option<Rc<SteamStats>>,
 	/// With `BB_FRAME_TIMES=PATH`, each frame's time by span goes to that file (see
@@ -600,7 +598,6 @@ impl App {
 			wheel: Notches::default(),
 			modifiers: ModifiersState::empty(),
 			keys_down: HashMap::new(),
-			system_combo: SystemCombo::default(),
 			steam: self.options.steam.clone(),
 			frame_times: FrameTimes::from_env(),
 			snapshots: MemorySnapshots::new(self.options.snapshots_dir.clone(), self.options.memory_snapshot_v8),
@@ -1120,16 +1117,6 @@ impl Running {
 				let down = event.state == ElementState::Pressed;
 				if self.snapshot_key(code, self.modifiers, down, event.repeat) {
 					return Ok(());
-				}
-				match self.system_combo.takes(code, down, self.modifiers.super_key()) {
-					Taken::No => {}
-					Taken::Yes => return Ok(()),
-					// As when the window loses the keyboard.
-					Taken::Forget => {
-						self.game.keyboard_focus(false);
-						self.game.keyboard_focus(true);
-						return Ok(());
-					}
 				}
 				let engine = if down {
 					let engine = keys::code_for(code, &event.logical_key);
