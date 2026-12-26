@@ -31,8 +31,7 @@ fn booted(fixes: VanillaFixes) -> Option<harness::GameEngine> {
 const RELATION: &str = r#"(function() { local f = ::new("scripts/factions/faction"); f.m.PlayerRelation = 47.67; f.addPlayerRelationEx(5.0); return f.m.PlayerRelation; })()"#;
 const MORAL: &str = r#"(function() { local a = ::new("scripts/states/world/asset_manager"); a.m.MoralReputation = 50.5; a.addMoralReputation(1); return a.m.MoralReputation; })()"#;
 
-const IDS: [&str; 7] = [
-	"blood_decal_arguments",
+const IDS: [&str; 6] = [
 	"ai_armor_priority",
 	"thresh_ally_penalty",
 	"relation_fraction",
@@ -49,7 +48,7 @@ fn all_applied(engine: &harness::GameEngine) {
 		assert!(ids.contains(&id), "{id} ran: {outcomes:?}");
 	}
 	assert!(outcomes.iter().all(|(_, o)| *o == FixOutcome::Applied), "{outcomes:#?}");
-	assert_eq!(outcomes.len(), 7, "each once: {outcomes:?}");
+	assert_eq!(outcomes.len(), 6, "each once: {outcomes:?}");
 	assert!(engine.modules().transpiler_errors().is_empty(), "{:?}", engine.modules().transpiler_errors());
 	assert!(engine.modules().transpiler_skips().is_empty(), "{:?}", engine.modules().transpiler_skips());
 }

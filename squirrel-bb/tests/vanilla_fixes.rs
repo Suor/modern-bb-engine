@@ -25,7 +25,7 @@ impl ScriptSource for Scripts {
 
 /// The fixed scripts, each function as vanilla has it with `max`/`abs` (`{max}`,
 /// `{abs}`), the blood decals' arguments, and `seed` after each seed written.
-fn scripts(max: &str, abs: &str, decal_args: &str, seed: &str) -> HashMap<&'static str, String> {
+fn scripts(max: &str, abs: &str, seed: &str) -> HashMap<&'static str, String> {
 	HashMap::from([
 		(
 			"scripts/factions/faction",
@@ -69,16 +69,6 @@ fn scripts(max: &str, abs: &str, decal_args: &str, seed: &str) -> HashMap<&'stat
 			),
 		),
 		(
-			"scripts/entity/tactical/actor",
-			format!(
-				"::actor <- {{ function spawnBloodDecals( _tile ) {{
-					local decal = \"blood\";
-					_tile.spawnDetail(decal, {decal_args});
-					_tile.spawnDetail(decal, {decal_args});
-				}} }};"
-			),
-		),
-		(
 			"scripts/entity/world/settlement",
 			format!(
 				"::settlement <- {{ m = {{ ShopSeed = 16777217.0 * 3, RosterSeed = 7.0 }},
@@ -91,9 +81,6 @@ fn scripts(max: &str, abs: &str, decal_args: &str, seed: &str) -> HashMap<&'stat
 	])
 }
 
-const BUG_DECAL_ARGS: &str = "::Math.rand(0, 1) == 0, false, 0";
-const FIXED_DECAL_ARGS: &str = "0, ::Math.rand(0, 1) == 0, false";
-
 fn engine(scripts: HashMap<&'static str, String>, fixes: VanillaFixes) -> Engine<Scripts> {
 	let config = NativeConfig { vanilla_fixes: fixes, ..NativeConfig::default() };
 	let mut engine = Engine::with_config(Scripts(scripts), &config);
@@ -103,7 +90,6 @@ fn engine(scripts: HashMap<&'static str, String>, fixes: VanillaFixes) -> Engine
 		"scripts/states/world/asset_manager",
 		"scripts/ai/tactical/behaviors/ai_attack_thresh",
 		"scripts/ai/tactical/behavior",
-		"scripts/entity/tactical/actor",
 		"scripts/entity/world/settlement",
 	] {
 		engine.include(script).unwrap_or_else(|e| panic!("{script}: {e}"));
@@ -117,8 +103,8 @@ fn string(engine: &Engine<Scripts>, code: &str) -> String {
 }
 
 /// What the functions do: the relation and moral reputation after a change, the stocks
-/// after a load, the thresh penalty, the armour term, the blood decals' arguments, the
-/// seeds' types as written.
+/// after a load, the thresh penalty, the armour term, the seeds' types
+/// as written.
 fn behaviour(engine: &Engine<Scripts>) -> Vec<String> {
 	let calls = [
 		"(function() { ::faction.m.PlayerRelation = 47.67; ::faction.addPlayerRelationEx(5.0); return ::faction.m.PlayerRelation; })()",
@@ -126,12 +112,6 @@ fn behaviour(engine: &Engine<Scripts>) -> Vec<String> {
 		"(function() { ::assets.onDeserialize({ readF32 = @() 2.5 }); return ::assets.m.Ammo + \",\" + ::assets.m.ArmorParts + \",\" + ::assets.m.Medicine; })()",
 		"::thresh.getBestTarget(0.3)",
 		"::behavior.queryTargetValue(200)",
-		"(function() {
-			local got = [];
-			::Math.seedRandom(1);
-			::actor.spawnBloodDecals({ spawnDetail = function( _d, _flags, _mirrored, _fade ) { got.push(typeof _flags + \" \" + typeof _mirrored + \" \" + _fade); } });
-			return got[0];
-		})()",
 		"(function() { local got = []; ::settlement.onSerialize({ writeI32 = @(_v) got.push(typeof _v) }); return got[0] + \" \" + got[1]; })()",
 	];
 	calls.iter().map(|c| string(engine, c)).collect()
@@ -141,8 +121,7 @@ fn outcomes(engine: &Engine<Scripts>) -> HashMap<String, FixOutcome> {
 	engine.modules().vanilla_fixes().into_iter().collect()
 }
 
-const IDS: [&str; 7] = [
-	"blood_decal_arguments",
+const IDS: [&str; 6] = [
 	"ai_armor_priority",
 	"thresh_ally_penalty",
 	"relation_fraction",
@@ -153,12 +132,12 @@ const IDS: [&str; 7] = [
 
 #[test]
 fn with_the_bug_each_fix_applies() {
-	let buggy = || scripts("max", "abs", BUG_DECAL_ARGS, "");
+	let buggy = || scripts("max", "abs", "");
 	let off = engine(buggy(), VanillaFixes::default());
 	assert!(outcomes(&off).is_empty(), "off by default");
 	assert_eq!(
 		behaviour(&off),
-		["52", "51", "2,2,2", "0", "0", "bool bool 0", "float float"],
+		["52", "51", "2,2,2", "0", "0", "float float"],
 		"the bugs, as the original has them"
 	);
 
@@ -169,14 +148,14 @@ fn with_the_bug_each_fix_applies() {
 	}
 	assert_eq!(
 		behaviour(&fixed),
-		["52.67", "51.5", "2.5,2.5,2.5", "0.6", "0.6", "integer bool false", "integer integer"]
+		["52.67", "51.5", "2.5,2.5,2.5", "0.6", "0.6", "integer integer"]
 	);
 	assert!(fixed.modules().transpiler_errors().is_empty(), "{:?}", fixed.modules().transpiler_errors());
 }
 
 #[test]
 fn already_fixed_is_left_alone_with_a_warning() {
-	let engine = engine(scripts("maxf", "absf", FIXED_DECAL_ARGS, ".tointeger()"), VanillaFixes::all());
+	let engine = engine(scripts("maxf", "absf", ".tointeger()"), VanillaFixes::all());
 	let got = outcomes(&engine);
 	for id in IDS {
 		assert_eq!(got.get(id), Some(&FixOutcome::AlreadyFixed), "{id}: {got:?}");
@@ -188,9 +167,8 @@ fn already_fixed_is_left_alone_with_a_warning() {
 
 #[test]
 fn changed_past_recognition_is_left_alone_with_a_warning() {
-	// No max/maxf, no abs/absf, spawnDetail with other arguments, the seeds through
-	// arithmetic instead of a call.
-	let engine = engine(scripts("min", "fabs", "1, true, true", " + 0"), VanillaFixes::all());
+	// No max/maxf, no abs/absf, the seeds through arithmetic instead of a call.
+	let engine = engine(scripts("min", "fabs", " + 0"), VanillaFixes::all());
 	let got = outcomes(&engine);
 	for id in IDS {
 		assert!(matches!(got.get(id), Some(FixOutcome::NotRecognised(_))), "{id}: {got:?}");
@@ -201,7 +179,7 @@ fn changed_past_recognition_is_left_alone_with_a_warning() {
 #[test]
 fn a_fix_can_be_turned_off_by_id() {
 	let fixes = VanillaFixes { on: true, off: vec!["relation_fraction".to_string()] };
-	let engine = engine(scripts("max", "abs", BUG_DECAL_ARGS, ""), fixes);
+	let engine = engine(scripts("max", "abs", ""), fixes);
 	let got = outcomes(&engine);
 	assert_eq!(got.get("relation_fraction"), None);
 	assert_eq!(got.get("moral_reputation_fraction"), Some(&FixOutcome::Applied));
@@ -211,7 +189,7 @@ fn a_fix_can_be_turned_off_by_id() {
 /// The copies with the bug, with `from` replaced by `to` in `path`'s (a mod's own copy
 /// of the script, changed).
 fn modded(path: &'static str, from: &str, to: &str) -> HashMap<&'static str, String> {
-	let mut scripts = scripts("max", "abs", BUG_DECAL_ARGS, "");
+	let mut scripts = scripts("max", "abs", "");
 	let text = scripts.get_mut(path).expect("a fixed script");
 	assert!(text.contains(from), "{path} has no {from:?}");
 	*text = text.replace(from, to);
@@ -222,7 +200,6 @@ const FACTION: &str = "scripts/factions/faction";
 const ASSETS: &str = "scripts/states/world/asset_manager";
 const THRESH: &str = "scripts/ai/tactical/behaviors/ai_attack_thresh";
 const BEHAVIOR: &str = "scripts/ai/tactical/behavior";
-const ACTOR: &str = "scripts/entity/tactical/actor";
 const SETTLEMENT: &str = "scripts/entity/world/settlement";
 
 /// A mod's copy that keeps the calls a fix looks for (the same number of `max`/`abs`,
@@ -231,7 +208,7 @@ const SETTLEMENT: &str = "scripts/entity/world/settlement";
 /// a copy alone and says it doesn't recognise it.
 #[test]
 fn a_copy_changed_where_the_fix_looks_is_not_recognised() {
-	let cases: [(&str, &str, &str, &str); 13] = [
+	let cases: [(&str, &str, &str, &str); 11] = [
 		// Another object's max/abs.
 		("relation_fraction", FACTION, "::Math.max(0.0, this.m.PlayerRelation", "::Clamp.max(0.0, this.m.PlayerRelation"),
 		("moral_reputation_fraction", ASSETS, "::Math.max(0.0, this.m.MoralReputation", "::Clamp.max(0.0, this.m.MoralReputation"),
@@ -245,10 +222,7 @@ fn a_copy_changed_where_the_fix_looks_is_not_recognised() {
 		// The bug fixed another way, keeping the integer call.
 		("thresh_ally_penalty", THRESH, "::Math.max(0, 1.0 - 0.1 - relief)", "::Math.max(0, (1.0 - 0.1 - relief) * 100) / 100.0"),
 		("ai_armor_priority", BEHAVIOR, "::Math.abs(1.0 - _armor / 500.0 * armorPriority)", "::Math.abs(100 - _armor / 5.0 * armorPriority) / 100.0"),
-		// The non-rename fixes: other values in the decals' arguments, the seeds written
-		// to something other than the save.
-		("blood_decal_arguments", ACTOR, BUG_DECAL_ARGS, "::Math.rand(0, 1) == 0, true, 1"),
-		("blood_decal_arguments", ACTOR, BUG_DECAL_ARGS, "_tile.isEmpty() == true, false, 0"),
+		// The non-rename fix: the seeds written to something other than the save.
 		("town_seeds_whole", SETTLEMENT, "_out.writeI32", "::Log.writeI32"),
 	];
 	let mut wrong = Vec::new();
@@ -266,7 +240,7 @@ fn a_copy_changed_where_the_fix_looks_is_not_recognised() {
 /// The same with the fix's own form: another object's `maxf` isn't the fix already made.
 #[test]
 fn another_objects_fixed_call_is_not_already_fixed() {
-	let mut scripts = scripts("maxf", "absf", FIXED_DECAL_ARGS, ".tointeger()");
+	let mut scripts = scripts("maxf", "absf", ".tointeger()");
 	let faction = scripts.get_mut(FACTION).unwrap();
 	*faction = faction.replace("::Math.maxf(0.0,", "::Clamp.maxf(0.0,");
 	let engine = engine(scripts, VanillaFixes::all());

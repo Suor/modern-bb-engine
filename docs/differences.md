@@ -105,7 +105,6 @@ says so in the log as a warning; it never stops the game.
 
 | Id | Function | The bug | Fixed |
 | --- | --- | --- | --- |
-| `blood_decal_arguments` | `actor.spawnBloodDecals` | Calls `spawnDetail(decal, Math.rand(0, 1) == 0, false, 0)`, its arguments rotated: blood decals are never mirrored, and their flags are garbage, so clearing a tile may or may not take them | `spawnDetail(decal, 0, Math.rand(0, 1) == 0, false)` |
 | `ai_armor_priority` | `behavior.queryTargetValue` | The armour term of the AI's target value is `Math.abs` of a fraction, which is 0: the AI's preference for poorly armoured targets barely acts | `Math.absf` |
 | `thresh_ally_penalty` | `ai_attack_thresh.getBestTarget` | The penalty for an ally in a thresh's arc is `Math.max(0, …)` of at most 0.9: always 0, so the AI threshes its own side | `Math.maxf` |
 | `relation_fraction` | `faction.addPlayerRelationEx` | `Math.minf(100.0, Math.max(0.0, …))` drops the relation's decayed fraction on every change: up to a point lost each time | `Math.maxf` |

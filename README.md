@@ -161,8 +161,8 @@ differences are deliberate:
   world in about a third of the time, quicker loading and saving, and less memory.
 - **Fixes crashes and limits of the original's engine,** such as battles with more than
   64 factions and world maps bigger than vanilla's.
-- **Fixes bugs in the game's own scripts,** such as the AI threshing its own side and
-  blood decals that are never mirrored. On by default; `fixes.vanilla = false` in the
+- **Fixes bugs in the game's own scripts,** such as the AI threshing its own side.
+  On by default; `fixes.vanilla = false` in the
   settings turns them off. Saves still load in the original. The list:
   [docs/differences.md](docs/differences.md#bugs-in-the-games-scripts-that-bb-fixes).
 - **Runs on Windows, Linux and macOS,** without Steam if need be (achievements work on a

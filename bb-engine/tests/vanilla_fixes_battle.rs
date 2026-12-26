@@ -4,16 +4,16 @@
 //! fight it out), once with every fix on and once with them off (the engine's default,
 //! as the original). On their own scripts: `vanilla_fixes.rs`.
 //!
-//! - `blood_decal_arguments`: the blood decals actors' wounds leave (`actor.spawnBloodDecals`)
-//!   come out mirrored about half the time with the fix, never without; their flags are
-//!   0 either way here (the original reads the bool it gets there as garbage; this
-//!   engine as no flags), so `tile.clear(flags)` keeps them and `tile.clear()` takes them.
 //! - `ai_armor_priority`: `behavior.queryTargetValue`'s armour term for an agent whose
 //!   armour priority is above 1, measured on a bandit's agent against a brother whose
 //!   armour is set from none to heavy: the formula with the fix, truncated without.
 //! - `thresh_ally_penalty`: a bandit with a two-handed flail, two brothers and a fellow
 //!   bandit around him: `ai_attack_thresh.getBestTarget` scores the thresh lower for the
 //!   ally in its arc by the formula's penalty with the fix, not at all without.
+//! - The blood decals actors' wounds leave (`actor.spawnBloodDecals`) are never mirrored,
+//!   the original's bug kept: mirrored ones would let twice as many lie on a tile. Their
+//!   flags are 0 (the original reads the bool it gets there as garbage; this engine as no
+//!   flags), so `tile.clear(flags)` keeps them and `tile.clear()` takes them.
 //! - With every fix on, the whole battle runs to its end and back to the world map
 //!   without a script error.
 //!
@@ -362,6 +362,13 @@ fn check_armor_terms(b: &Battle, fixed: bool) {
 	}
 }
 
+fn check_decals(b: &Battle) {
+	assert!(b.decals.len() >= 20, "too few blood decals to tell: {:?}", b.decals);
+	assert!(b.decals.iter().all(|d| !d.3), "never mirrored: {:?}", b.decals);
+	assert!(b.decals.iter().all(|d| d.4 == 0), "the bool reads as no flags here: {:?}", b.decals);
+	assert_eq!(b.cleared, Some((true, false)), "kept by clear(flags), taken by clear()");
+}
+
 #[test]
 fn with_the_fixes_a_battle_shows_them() {
 	let Some(b) = fight(VanillaFixes::all(), "vanilla_fixes_battle_on") else { return };
@@ -369,14 +376,7 @@ fn with_the_fixes_a_battle_shows_them() {
 	assert!(b.errors.is_empty(), "script errors:\n{}", b.errors.join("\n"));
 	assert!(matches!(b.result, Some(r) if r != 0), "no combat result: {:?}", b.result);
 
-	// Blood decals: mirrored about half the time, no flags, cleared only by clear().
-	let n = b.decals.len();
-	let mirrored = b.decals.iter().filter(|d| d.3).count();
-	assert!(n >= 20, "too few blood decals to tell: {:?}", b.decals);
-	let share = mirrored as f64 / n as f64;
-	assert!((0.25..=0.75).contains(&share), "{mirrored} of {n} mirrored");
-	assert!(b.decals.iter().all(|d| d.4 == 0), "flags: {:?}", b.decals);
-	assert_eq!(b.cleared, Some((true, false)), "kept by clear(flags), taken by clear()");
+	check_decals(&b);
 
 	// The armour term follows the formula, and differs between light and heavy armour.
 	check_armor_terms(&b, true);
@@ -396,11 +396,7 @@ fn without_the_fixes_a_battle_is_the_originals() {
 	report("fixes off", &b);
 	assert!(b.errors.is_empty(), "script errors:\n{}", b.errors.join("\n"));
 
-	assert!(b.decals.len() >= 20, "too few blood decals to tell: {:?}", b.decals);
-	assert!(b.decals.iter().all(|d| !d.3), "never mirrored: {:?}", b.decals);
-	assert!(b.decals.iter().all(|d| d.4 == 0), "the bool reads as no flags here: {:?}", b.decals);
-	assert_eq!(b.cleared, Some((true, false)));
-
+	check_decals(&b);
 	check_armor_terms(&b, false);
 
 	let (with, without) = (b.thresh[0], b.thresh[1]);

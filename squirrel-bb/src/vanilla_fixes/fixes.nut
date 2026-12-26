@@ -227,64 +227,6 @@ local function one_less_armor_priority( _code, _info )
 	return priority != null && (product.left == priority || product.right == priority);
 }
 
-// For a call of spawnDetail with four arguments (brush, flags, mirrored, fadeIn): the
-// instructions that last write the three after the brush, in that order, before the
-// call, and their opcodes; null when the call doesn't read that way.
-local function detail_writes( _code, _prep )
-{
-	local info = _code.callInfo(_prep);
-	if (info.args.len() != 4)
-		return null;
-	local at = [];
-	foreach (k in [1, 2, 3])
-	{
-		local w = _code.lastWriteOf(info.args[k], info.call);
-		if (w == null || (at.len() != 0 && w <= at.top()))
-			return null;
-		at.push(w);
-	}
-	return { args = info.args, at = at, ops = at.map(@(_w) _code.get(_w).op) };
-}
-
-// Whether the instruction at `_at` is `Math.rand(0, 1) == 0` (either way round).
-local function is_coin( _code, _at )
-{
-	local eq = _code.get(_at);
-	if (eq.op != Op.Eq)
-		return false;
-	// Its d set: b is a literal's index, not a register.
-	local zero = @(_b) eq.d != 0 ? typeof _code.getLiteral(_b) == "integer" && _code.getLiteral(_b) == 0 : is_zero(_code, _b, _at);
-	foreach (pair in eq.d != 0 ? [[eq.c, eq.b]] : [[eq.b, eq.c], [eq.c, eq.b]])
-	{
-		local s = source(_code, pair[0], _at);
-		if (s == null || s.instr.op != Op.Call || !zero(pair[1]))
-			continue;
-		local rand = _code.callInfo(s.at);
-		if (rand.name == "rand" && rand.load != null && call_on(_code, rand.load, "Math") != null && rand.args.len() == 2
-			&& is_constant(_code, rand.args[0], rand.call, 0) && is_constant(_code, rand.args[1], rand.call, 1))
-			return true;
-	}
-	return false;
-}
-
-// The calls of spawnDetail whose three arguments after the brush are, in order, written
-// by `_ops`, and are the coin flip, `false` and `0` in the positions `_coin`, `_false`
-// and `_zero` (0, 1, 2 for flags, mirrored, fadeIn).
-local function detail_calls_reading( _code, _ops, _coin, _false, _zero )
-{
-	local found = [];
-	foreach (prep in calls(_code, "spawnDetail"))
-	{
-		local w = detail_writes(_code, prep);
-		if (w == null || w.ops[0] != _ops[0] || w.ops[1] != _ops[1] || w.ops[2] != _ops[2])
-			continue;
-		local call = _code.callInfo(prep).call;
-		if (is_coin(_code, w.at[_coin]) && is_constant(_code, w.args[1 + _false], call, false) && is_constant(_code, w.args[1 + _zero], call, 0))
-			found.push(w);
-	}
-	return found;
-}
-
 // For each call of `_out.writeI32` whose argument is the settlement's
 // `this.m.ShopSeed` or `this.m.RosterSeed`: the instruction that last writes the
 // argument, and the argument's register.
@@ -307,29 +249,6 @@ local function seed_writes( _code )
 }
 
 ::__bb_vanilla_fixes <- [
-	// actor.spawnBloodDecals calls spawnDetail(decal, Math.rand(0, 1) == 0, false, 0): its
-	// arguments rotated, the random mirror flag in the flags, mirroring always off. It
-	// means spawnDetail(decal, 0, Math.rand(0, 1) == 0, false). The three instructions
-	// that fill the arguments write to the right ones instead; each writes after the last
-	// read of its new register.
-	{
-		id = "blood_decal_arguments",
-		script = "scripts/entity/tactical/actor",
-		func = "spawnBloodDecals",
-		bug = @(_code) detail_calls_reading(_code, [Op.Eq, Op.LoadBool, Op.LoadInt], 0, 1, 2),
-		fixed = @(_code) detail_calls_reading(_code, [Op.Eq, Op.LoadBool, Op.LoadInt], 0, 1, 2).len() == 0
-			&& detail_calls_reading(_code, [Op.LoadInt, Op.Eq, Op.LoadBool], 1, 2, 0).len() != 0,
-		apply = function( _code, _at )
-		{
-			foreach (w in _at)
-			{
-				_code.set(w.at[0], { a = w.args[2] });   // rand(0, 1) == 0: mirrored
-				_code.set(w.at[1], { a = w.args[3] });   // false: fadeIn
-				_code.set(w.at[2], { a = w.args[1] });   // 0: the flags
-			}
-		},
-	},
-
 	// behavior.queryTargetValue scores a target's armour with Math.abs(1.0 - armor / 500.0
 	// * armorPriority): the integer abs, so the fraction is 0 and the AI's armour
 	// priority barely acts. Math.absf.
