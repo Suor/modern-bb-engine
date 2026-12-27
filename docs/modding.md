@@ -669,7 +669,7 @@ parameter 1: expected an actor (scripts/entity/tactical/actor), got a 'tree'
 - A native object parameter (`color`, a tile, a navigator's settings, …) takes only an
   object of that class, not another native class and not a table. The two vectors stand in
   for each other as in the original, by their bits, with a warning in the log
-  ([more](VANILLA_WEIRDNESS.md#w3-a-createvec-given-for-tile-coordinates-names-the-tile-its-float-bits-spell)).
+  ([more](vanilla_weirdness.md#w3-a-createvec-given-for-tile-coordinates-names-the-tile-its-float-bits-spell)).
 - An entity parameter takes the entity or a `WeakTableRef` to it, and the entity must be
   of the kind the native works on: an actor (`scripts/entity/tactical/actor`) for the
   tactical navigator's moves and costs; any battle entity
