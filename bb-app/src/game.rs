@@ -761,6 +761,11 @@ impl Game {
 		drop(front_span);
 		let cursor_span = bb_render::frame_timing::span("cursor draw");
 		let cursor = if drawn_cursor { self.draw_cursor(gpu, target, fit) } else { FrameStats::default() };
+		if let Some(layer) = self.front.cursor_layer(gpu, target)
+			&& drawn_cursor
+		{
+			self.draw_cursor(gpu, &layer, fit);
+		}
 		drop(cursor_span);
 		let stats = FrameStats {
 			quads: stats.quads + cursor.quads,

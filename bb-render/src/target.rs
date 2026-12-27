@@ -51,6 +51,11 @@ impl RenderTarget {
 
 	/// Fill the target with opaque black, as a frame with nothing in it.
 	pub fn clear(&self, gpu: &Gpu) {
+		self.fill(gpu, wgpu::Color::BLACK);
+	}
+
+	/// Fill the target with `color`.
+	pub fn fill(&self, gpu: &Gpu, color: wgpu::Color) {
 		let mut encoder = gpu
 			.device
 			.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
@@ -61,7 +66,7 @@ impl RenderTarget {
 				depth_slice: None,
 				resolve_target: None,
 				ops: wgpu::Operations {
-					load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+					load: wgpu::LoadOp::Clear(color),
 					store: wgpu::StoreOp::Store,
 				},
 			})],

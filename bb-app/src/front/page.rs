@@ -67,8 +67,7 @@ impl Front {
 		};
 		// The page opens and loads while the scripts' preload runs (`boot_menu`).
 		let mut session = Box::new(UiSession::open(boot.data_dir, config, Echo::Problems).map_err(crate::requirements::page_error)?);
-		let last_frame = super::tales::LastFrame::default();
-		super::tales::register(&mut session, gpu, last_frame.clone());
+		let last_frame = super::tales::register(&mut session, gpu);
 		// Before the scripts boot to the menu.
 		boot.store.attach(session.engine());
 		// The page's links (`openURL`: mods' pages, the version label) open in the
@@ -351,14 +350,20 @@ impl Front {
 		self.session.host().paints()
 	}
 
+	/// Where the frame's cursor is drawn once more, for bbtales' shots (see
+	/// [`super::tales`]).
+	pub fn cursor_layer(&self, gpu: &Gpu, target: &RenderTarget) -> Option<std::rc::Rc<RenderTarget>> {
+		self.last_frame.cursor_layer(gpu, target)
+	}
+
 	/// Draw the page's latest paint over `target` (each paint is copied into the layer's
 	/// texture as it lands).
 	pub fn draw(&mut self, gpu: &Gpu, target: &RenderTarget) {
 		use bb_render::frame_timing::span;
+		self.last_frame.keep_map(gpu, target);
 		let draw = span("ui layer draw");
 		self.layer.draw(gpu, target);
 		drop(draw);
-		*self.last_frame.borrow_mut() = Some(target.texture.clone());
 		// The page's next frame, painted by the next game frame's draw (bb-ui's
 		// `PageFrames::Game`).
 		let _begin = span("page begin frame");

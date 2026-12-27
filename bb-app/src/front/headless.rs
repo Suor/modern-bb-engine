@@ -156,6 +156,11 @@ impl Front {
 	/// Draw the UI over `target`: nothing to draw.
 	pub fn draw(&mut self, _gpu: &Gpu, _target: &RenderTarget) {}
 
+	/// No shots without the page.
+	pub fn cursor_layer(&self, _gpu: &Gpu, _target: &RenderTarget) -> Option<std::rc::Rc<RenderTarget>> {
+		None
+	}
+
 	/// No page, so no page texture.
 	pub fn layer_bytes(&self) -> u64 {
 		0
