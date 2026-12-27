@@ -41,6 +41,9 @@ pub(crate) type Transitions = Rc<RefCell<HashMap<String, TileTransition>>>;
 /// the battle scene's ambient).
 pub(crate) type TacticalLight = Rc<std::cell::Cell<(u32, f32)>>;
 
+/// The light of a battle that sets none.
+const DAYLIGHT: (u32, f32) = (0xffff_ffff, 1.0);
+
 /// `setAmbientLightingPreset(i)`'s colours, indexed by `AmbientLightingPreset`, from the table the original fills at
 /// startup (`0x463b79`…).
 const LIGHTING_PRESETS: [u32; 8] = [
@@ -98,8 +101,7 @@ fn battle_span(vm: &SQVM) -> Result<Option<MapSpan>, String> {
 /// The battle's effects over the rest of `Tactical`: `Tactical.update()` also moves the
 /// clouds (by the frame's real time while the game runs, as the world's weather moves
 /// with `World.update`) and the particle effects; `Tactical.clearScene()` also clears
-/// them, and puts the ambient saturation back to 1 (the original's, `0x4d3240`, writes
-/// 1.0 to the scene's saturation; the ambient colour stays as it was);
+/// them, and puts the battle's light back to `DAYLIGHT` (the original's, `0x4d3240`);
 /// `spawnParticleEffect` spawns into them. Call after whatever else the `Tactical` table
 /// holds is installed.
 pub(crate) fn install_effects(vm: &mut SQVM, parts: &TacticalParts) {
@@ -117,7 +119,7 @@ pub(crate) fn install_effects(vm: &mut SQVM, parts: &TacticalParts) {
 			if let Some(inner) = &inner_clear {
 				inner.call(vm, ())?;
 			}
-			light.set((light.get().0, 1.0));
+			light.set(DAYLIGHT);
 			clouds.borrow_mut().clear();
 			particles.borrow_mut().clear();
 			effects.borrow_mut().clear();
@@ -201,7 +203,7 @@ pub(crate) fn install(vm: &mut SQVM, engine_rng: &super::EngineRng, crt: &super:
 	// Tactical.getHighlighter() with the map (see `tactical_highlighter`).
 	// Tactical.getWeather(): visual only (see `weather`).
 	let weather = super::weather::weather(vm, "Tactical");
-	let light: TacticalLight = Rc::new(std::cell::Cell::new((0xffff_ffff, 1.0)));
+	let light: TacticalLight = Rc::new(std::cell::Cell::new(DAYLIGHT));
 	let set_color = {
 		let light = light.clone();
 		vm.make_closure(move |color: Native<super::color::Color>| light.set((color.0.argb, light.get().1)))
@@ -231,8 +233,12 @@ pub(crate) fn install(vm: &mut SQVM, engine_rng: &super::EngineRng, crt: &super:
 		})
 	};
 	let clear = {
-		let clouds = clouds.clone();
-		vm.make_closure(move || clouds.borrow_mut().clear())
+		let (clouds, light) = (clouds.clone(), light.clone());
+		// It leaves the saturation (`0x4e0010`).
+		vm.make_closure(move || {
+			light.set((DAYLIGHT.0, light.get().1));
+			clouds.borrow_mut().clear();
+		})
 	};
 	for (name, f) in [
 		("setAmbientLightingColor", set_color),
