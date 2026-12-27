@@ -1,4 +1,6 @@
 #![feature(c_variadic)]
+// The pinned nightly still needs the feature, newer compilers have it stable.
+#![allow(stable_features)]
 
 pub mod bytecode;
 mod class;
