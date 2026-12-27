@@ -21,7 +21,9 @@
 //!   * `follows_the_originals_column_widths`: likewise for `probes/column_widths.js`
 //!     (percentages in tables), `follows_the_originals_percent_heights` for
 //!     `probes/percent_heights.js` (percentages through flex boxes) and
-//!     `follows_the_originals_flex_shrink` for `probes/flex_shrink.js`.
+//!     `follows_the_originals_flex_shrink` for `probes/flex_shrink.js`;
+//!   * `follows_the_originals_scroll_bars`: likewise for `probes/native_scroll_bars.js`
+//!     (the browser's own scroll bars, a text area's font and padding).
 //!
 //! Skips if there is no Steam install.
 //!
@@ -49,6 +51,7 @@ const CENTRING_PROBE: &str = include_str!("../probes/centring_rules.js");
 const COLUMN_PROBE: &str = include_str!("../probes/column_widths.js");
 const HEIGHT_PROBE: &str = include_str!("../probes/percent_heights.js");
 const SHRINK_PROBE: &str = include_str!("../probes/flex_shrink.js");
+const BARS_PROBE: &str = include_str!("../probes/native_scroll_bars.js");
 const FAMILIES_PROBE: &str = include_str!("../probes/font_families.js");
 const TILES_PROBE: &str = include_str!("../probes/background_tiles.js");
 
@@ -386,6 +389,11 @@ fn follows_the_originals_flex_shrink(session: &UiSession) -> Result<(), String> 
 	compare_answers(&ours, "flex_shrink", &["sizes"], &[])
 }
 
+fn follows_the_originals_scroll_bars(session: &UiSession) -> Result<(), String> {
+	let ours = later_answers(session, BARS_PROBE)?;
+	compare_answers(&ours, "native_scroll_bars", &["bars"], &[])
+}
+
 /// The answers of `centring_rules.js` that we don't reproduce: under a zoom, old WebKit
 /// first cuts every zoomed length down to whole screen pixels (a 3px inset is 4 at 1.5,
 /// a 91px box 113 at 1.25) and centres in what is left; Chromium keeps the fractions.
@@ -454,7 +462,7 @@ fn main() -> ExitCode {
 }
 
 fn run_main() -> ExitCode {
-	let checks: [(&str, Check); 12] = [
+	let checks: [(&str, Check); 13] = [
 		(
 			"draws_tiled_backgrounds_as_the_original",
 			draws_tiled_backgrounds_as_the_original,
@@ -491,6 +499,10 @@ fn run_main() -> ExitCode {
 		(
 			"follows_the_originals_flex_shrink",
 			follows_the_originals_flex_shrink,
+		),
+		(
+			"follows_the_originals_scroll_bars",
+			follows_the_originals_scroll_bars,
 		),
 		(
 			"follows_the_originals_font_families",

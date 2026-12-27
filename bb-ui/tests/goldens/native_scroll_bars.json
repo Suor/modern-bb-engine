@@ -1,0 +1,14 @@
+{
+	"bars": {
+		"scroll": "10x10",
+		"scrollFull": "10x10",
+		"autoEmpty": "0x0",
+		"autoTall": "10x0",
+		"autoFull": "10x10",
+		"vertical": "10x0",
+		"own": "12x5",
+		"textArea": "0x0 padding 3px 6px 3px 6px font 14px/normal sans-serif",
+		"textAreaScroll": "10x10 padding 3px 6px 3px 6px font 14px/normal sans-serif",
+		"textAreaFull": "10x0 padding 3px 6px 3px 6px font 14px/normal sans-serif"
+	}
+}

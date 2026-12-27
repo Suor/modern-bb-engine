@@ -22,9 +22,15 @@
 	// `bb-ui/probes/focus_ring.js`): mods focus an element under the mouse to get its keys.
 	// A flex item shrinks below its content (probed, `bb-ui/probes/flex_shrink.js`):
 	// `min-width` and `min-height` start at 0, not at Chromium's `auto`.
+	// The browser's own scroll bars are 10 screen pixels wide and show no track and no
+	// thumb, only a white square where two meet, and a text area has its own font and
+	// padding (probed, `bb-ui/probes/native_scroll_bars.js`). A pseudo-element can't go in
+	// `:where()`: a page's `.x::-webkit-scrollbar` still outweighs this one.
 	var BUILT_IN_CSS =
 		':where(:not(fieldset)) { min-width: 0; min-height: 0; }\n' +
-		':where(input, select, textarea, button) { font: inherit; }\n' +
+		':where(input, select, button) { font: inherit; }\n' +
+		':where(textarea) { font: 14px sans-serif; padding: 3px 6px; }\n' +
+		'::-webkit-scrollbar { width: calc(10px / var(--bb-zoom)); height: calc(10px / var(--bb-zoom)); }\n' +
 		':where(input[type=checkbox], input[type=radio]) { margin: 0; font: 16px "Times New Roman"; }\n' +
 		':where(input[type=range]) { margin: 18px 0; color: #909090; }\n' +
 		':where(:root) { font-synthesis-weight: none; font-synthesis-style: none; font-kerning: none; }\n' +
