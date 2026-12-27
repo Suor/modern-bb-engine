@@ -22,6 +22,8 @@
 	var nativeCancelFrame = window.cancelAnimationFrame;
 	var nativePerformanceNow = performance.now.bind(performance);
 	var nativeDateNow = Date.now;
+	// To time the page's code by: the page's own clock stands still within a call.
+	window.__bbRealNow = nativePerformanceNow;
 	var slice = Array.prototype.slice;
 
 	var virtual = false;
