@@ -5,6 +5,8 @@
 pub mod clipboard;
 pub mod display;
 pub mod display_clock;
+#[cfg(all(feature = "ui", target_os = "linux"))]
+pub mod egl_vendor;
 pub mod failure;
 #[cfg(feature = "ui")]
 pub mod frame_scenes;

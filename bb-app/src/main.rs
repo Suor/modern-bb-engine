@@ -293,6 +293,11 @@ fn main() -> ExitCode {
 		return ExitCode::SUCCESS;
 	}
 	bb_app::platform::tune_allocator();
+	// SAFETY: no other thread runs yet.
+	#[cfg(all(feature = "ui", target_os = "linux"))]
+	unsafe {
+		bb_app::egl_vendor::choose()
+	};
 	squirrel_bb::startup::mark("main");
 	let mut logs = None;
 	// The game's data folder, once found (the failure message names it).
