@@ -125,6 +125,7 @@ pub use paint_sink::{PageSink, PaintBuffer, SharedPaint};
 pub use paint_stats::PaintStats;
 pub use pump_schedule::Waker;
 pub use session::{NO_PAINTS, UiSession};
+pub use session_input::TouchScroll;
 pub use session_notice::{UPDATE_NOTICE_HANDLER, UpdateNoticeView};
 pub use session_play::{FRAME_PARK_WAIT, ProceduralRequest};
 

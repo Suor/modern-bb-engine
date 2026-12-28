@@ -4,6 +4,7 @@ use bb_engine::harness::{self, GameEngine};
 use bb_render::{Gpu, RenderTarget};
 
 use crate::game::{Boot, Start};
+use crate::wheel::touchpad::Scroll;
 
 pub struct Front {
 	engine: GameEngine,
@@ -131,6 +132,16 @@ impl Front {
 	/// Whether the UI takes a turn of the wheel: never.
 	pub fn wheel(&mut self, _x: i64, _y: i64, _up: bool) -> bool {
 		false
+	}
+
+	/// Whether the pointer is over the UI: never.
+	pub fn over_page(&self, _x: i64, _y: i64) -> bool {
+		false
+	}
+
+	/// A touchpad's scroll: there is no page to move.
+	pub fn touch_scroll(&mut self, _x: i64, _y: i64, _scroll: Scroll, _notch: f64) -> Option<bool> {
+		Some(false)
 	}
 
 	/// The modifier keys held now: there is no page to carry them.

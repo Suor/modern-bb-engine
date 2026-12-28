@@ -14,17 +14,19 @@ use super::ipc::{self, Arg};
 /// timers and animation frames counted, for the game to tell when it may rest), the
 /// bridge (see the file for the protocol), the order inserted scripts run in, percentage
 /// heights through flex boxes, the emulation of Coherent's layout and
-/// style differences, scroll bars that follow their content instead of polling it, the
+/// style differences, scroll bars that follow their content instead of polling it, a
+/// touchpad's scrolling, the
 /// emulation of how it draws tiled backgrounds, its image cache, the unbinding of
 /// handlers the UI's plugins leave behind, then the release of Velocity's measuring
 /// elements.
-const SCRIPTS: [(&str, &str); 10] = [
+const SCRIPTS: [(&str, &str); 11] = [
 	("bb://page_work.js", include_str!("page_work.js")),
 	("bb://bootstrap.js", include_str!("bootstrap.js")),
 	("bb://script_order.js", include_str!("script_order.js")),
 	("bb://percent_heights.js", include_str!("percent_heights.js")),
 	("bb://compat.js", include_str!("compat.js")),
 	("bb://scroll_bars.js", include_str!("scroll_bars.js")),
+	("bb://touch_scroll.js", include_str!("touch_scroll.js")),
 	("bb://tiles.js", include_str!("tiles.js")),
 	("bb://image_cache.js", include_str!("image_cache.js")),
 	("bb://teardown.js", include_str!("teardown.js")),

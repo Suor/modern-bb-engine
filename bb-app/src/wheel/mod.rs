@@ -4,7 +4,8 @@
 //! and each notch goes to the UI or to the states. Here a wheel's lines count as
 //! notches, and a touchpad's pixels at ten logical pixels a notch (a wheel click is ten
 //! in Wayland's pointer protocol, and a line is ten points on macOS); what's short of a
-//! notch waits for the rest.
+//! notch waits for the rest. Over the UI a touchpad's pixels make no notches: they move
+//! the page's lists as they are ([`touchpad`]).
 //!
 //! macOS also takes pixels from a wheel that turns in steps ([`mac`]): Parsec's host
 //! posts its client's wheel delta as pixels, unscaled, and a client's notch is Windows'
@@ -13,6 +14,7 @@
 
 #[cfg(target_os = "macos")]
 mod mac;
+pub mod touchpad;
 
 use winit::event::MouseScrollDelta;
 
@@ -31,6 +33,17 @@ pub fn pixels_per_notch() -> f64 {
 		return WHEEL_DELTA;
 	}
 	PIXELS_PER_NOTCH
+}
+
+/// Whether the system goes on scrolling by itself after the fingers leave a touchpad.
+pub const SYSTEM_GLIDES: bool = cfg!(target_os = "macos");
+
+/// Whether the wheel event being handled now is the system's inertia, not fingers.
+pub fn momentum() -> bool {
+	#[cfg(target_os = "macos")]
+	return mac::momentum();
+	#[cfg(not(target_os = "macos"))]
+	false
 }
 
 /// What the system says of the wheel event being handled now (macOS), for a log.

@@ -2,10 +2,11 @@
 
 use bb_engine::harness::GameEngine;
 use bb_render::{Gpu, RenderTarget, UiLayer, UiPage};
-use bb_ui::host::{Echo, HostConfig, MouseButton, PageFrames, UiSession};
+use bb_ui::host::{Echo, HostConfig, MouseButton, PageFrames, TouchScroll, UiSession};
 use squirrel_bb::enums::{KeyModifier, Mouse};
 
 use crate::game::{Boot, Start};
+use crate::wheel::touchpad::Scroll;
 
 /// How often the page makes frames a second while a session waits on it without game
 /// frames (otherwise one per game frame, see [`Front::draw`]).
@@ -292,6 +293,25 @@ impl Front {
 		let (px, py) = self.session.to_page(x, y);
 		self.session.host().wheel(px, py, if up { 1 } else { -1 });
 		true
+	}
+
+	/// Whether the pointer at the screen pixel `(x, y)` is over the UI.
+	pub fn over_page(&self, x: i64, y: i64) -> bool {
+		self.session.is_over_ui(x, y)
+	}
+
+	/// A touchpad moves what is under `(x, y)`: whether its inertia should go on, or
+	/// `None` if the page is busy and takes it later.
+	pub fn touch_scroll(&mut self, x: i64, y: i64, scroll: Scroll, notch: f64) -> Option<bool> {
+		if !self.session.park_for_frame() {
+			return None;
+		}
+		let Scroll { px, start, inertia } = scroll;
+		let more = self.session.touch_scroll(x, y, &TouchScroll { px, notch, start, inertia });
+		Some(more.unwrap_or_else(|e| {
+			eprintln!("ui: a touchpad's scroll: {e}");
+			false
+		}))
 	}
 
 	/// The modifier keys held now: the page's mouse events carry them.

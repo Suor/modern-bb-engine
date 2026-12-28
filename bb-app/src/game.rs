@@ -21,6 +21,7 @@ use crate::fps::FpsMeter;
 use crate::front::{Front, Key};
 use crate::game_cursor::{self, CursorPictures, CursorShow};
 use crate::shown::{self, CursorLook, Look, Shown, Under};
+use crate::wheel::touchpad::Scroll;
 use crate::world_scale::WorldScale;
 
 /// The longest real time one frame advances the game by.
@@ -464,6 +465,18 @@ impl Game {
 			y,
 			modifier: self.modifier,
 		})
+	}
+
+	/// Whether the pointer is over the UI, which takes a touchpad's scroll then.
+	pub fn over_page(&self) -> bool {
+		self.front.over_page(self.cursor.0, self.cursor.1)
+	}
+
+	/// A touchpad's scroll of a frame, `notch` pixels being a notch, to the UI: whether
+	/// its inertia should go on, or `None` if the page is busy and takes it later.
+	pub fn touch_scroll(&mut self, scroll: Scroll, notch: f64) -> Option<bool> {
+		let _span = bb_render::frame_timing::span("input page");
+		self.front.touch_scroll(self.cursor.0, self.cursor.1, scroll, notch)
 	}
 
 	/// The window got the keyboard or lost it: the engine's key queue forgets its keys,

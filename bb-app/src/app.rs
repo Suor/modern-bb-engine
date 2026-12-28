@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use bb_render::{Gpu, Presenter, RenderTarget, save_png};
 use winit::application::ApplicationHandler;
 use winit::dpi::PhysicalSize;
-use winit::event::{ElementState, MouseButton, WindowEvent};
+use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoopProxy};
 use winit::keyboard::{KeyCode, ModifiersState, PhysicalKey};
 use winit::window::{Window, WindowId};
@@ -28,6 +28,7 @@ use bb_app::system_cursor::{self, Cursor, Shower};
 use bb_app::steam::SteamStats;
 use bb_app::surface_trouble::{Outcome, SurfaceTrouble};
 use bb_app::settings::Settings;
+use bb_app::wheel::touchpad::{Scroll, Touch, Touchpad};
 use bb_app::wheel::{self, Notches};
 use bb_app::pacing::Pacer;
 use bb_app::platform::WindowEnd;
@@ -273,6 +274,8 @@ struct Running {
 	data_dir: PathBuf,
 	/// The wheel's turn short of a whole notch (see `wheel`).
 	wheel: Notches,
+	/// The touchpad's gesture over the UI (see `wheel::touchpad`).
+	touchpad: Touchpad,
 	/// The modifier keys held.
 	modifiers: ModifiersState,
 	/// The engine's code each key held down was pressed as: its release comes as the
@@ -598,6 +601,7 @@ impl App {
 			cursor_shower,
 			data_dir: self.options.data_dir.clone(),
 			wheel: Notches::default(),
+			touchpad: Touchpad::default(),
 			modifiers: ModifiersState::empty(),
 			keys_down: HashMap::new(),
 			system_combo: SystemCombo::default(),
@@ -857,6 +861,7 @@ impl Running {
 		if let Some(times) = &mut self.frame_times {
 			times.stepped = stepped;
 		}
+		self.touch_scroll(now);
 		self.game.step(stepped)?;
 		// Beside `stats`' log, what the renderer holds (every 5 s, with `BB_STATS`).
 		if self.next_stats.is_some_and(|at| now >= at) {
@@ -1052,6 +1057,19 @@ impl Running {
 		self.game.mouse_moved(x, y)
 	}
 
+	/// The touchpad's scroll of the frame at `now`, to the page.
+	fn touch_scroll(&mut self, now: Instant) {
+		let Some(scroll) = self.touchpad.frame(now) else { return };
+		// The game's screen pixels to the window's.
+		let ratio = f64::from(self.game.screen().1) / f64::from(self.frame_rect.3.max(1));
+		let notch = wheel::PIXELS_PER_NOTCH * self.window.scale_factor() * ratio;
+		match self.game.touch_scroll(Scroll { px: scroll.px * ratio, ..scroll }, notch) {
+			Some(true) => {}
+			Some(false) => self.touchpad.stop(),
+			None => self.touchpad.put_back(scroll),
+		}
+	}
+
 	fn event(&mut self, event: &WindowEvent) -> Result<(), String> {
 		match event {
 			WindowEvent::CursorMoved { .. } if std::mem::take(&mut self.entered) => Ok(()),
@@ -1069,10 +1087,25 @@ impl Running {
 					MouseButton::Forward => Mouse::ExtraButton2,
 					MouseButton::Other(_) => return Ok(()),
 				};
+				self.touchpad.stop();
 				self.game.mouse_button(id, *state == ElementState::Pressed)
 			}
-			// Whole notches, each to the UI or the states (see `wheel`).
-			WindowEvent::MouseWheel { delta, .. } => {
+			// A touchpad's pixels to the UI (see `wheel::touchpad`), else whole notches, each
+			// to the UI or the states (see `wheel`).
+			WindowEvent::MouseWheel { delta, phase, .. } => {
+				match delta {
+					MouseScrollDelta::PixelDelta(p) if wheel::pixels_per_notch() == wheel::PIXELS_PER_NOTCH => {
+						let momentum = wheel::momentum();
+						let touch = Touch { at: Instant::now(), px: p.y, phase: *phase, momentum };
+						if self.touchpad.touch(touch, self.game.over_page(), !wheel::SYSTEM_GLIDES) {
+							if self.input_log {
+								eprintln!("input: touchpad {touch:?} ({}): the page's", wheel::describe_event());
+							}
+							return Ok(());
+						}
+					}
+					_ => self.touchpad.stop(),
+				}
 				let turn = wheel::notches(delta, self.window.scale_factor(), wheel::pixels_per_notch());
 				let turned = self.wheel.add(turn);
 				if self.input_log {

@@ -24,6 +24,13 @@ pub(super) fn stepped() -> bool {
 		&& event.momentumPhase() == NSEventPhase::None
 }
 
+/// Whether the event being handled is a scroll of the inertia macOS adds.
+pub(super) fn momentum() -> bool {
+	let Some(mtm) = MainThreadMarker::new() else { return false };
+	let Some(event) = NSApplication::sharedApplication(mtm).currentEvent() else { return false };
+	event.r#type() == NSEventType::ScrollWheel && event.momentumPhase() != NSEventPhase::None
+}
+
 /// The event being handled, for `BB_INPUT_LOG`: its type, whether precise, its phases
 /// and deltas.
 pub(super) fn describe() -> String {

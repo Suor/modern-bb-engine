@@ -20,6 +20,19 @@ const KEYS_TIMEOUT: Duration = Duration::from_millis(250);
 /// How long [`UiSession::fill_field`] waits for its field to show up.
 const FIELD_TIMEOUT: Duration = Duration::from_secs(30);
 
+/// A frame's worth of a touchpad's scrolling, in the game's screen pixels.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TouchScroll {
+	/// How far the content moves, down if positive.
+	pub px: f64,
+	/// The pixels that make a notch of the wheel, for the page's own listeners.
+	pub notch: f64,
+	/// The fingers' gesture begins.
+	pub start: bool,
+	/// The fingers have left: the content goes on by itself.
+	pub inertia: bool,
+}
+
 impl UiSession {
 	/// One game frame of `ms` (the page parked), its keys to the page before the states,
 	/// as the original's UI listener got them from its key queue (see
@@ -268,6 +281,21 @@ impl UiSession {
 			host.wheel(x, y, notches);
 			1
 		})
+	}
+
+	/// Move what is under the game's screen pixel `(x, y)` by a touchpad (see
+	/// `touch_scroll.js`). Whether its inertia should go on. The page must be parked, or
+	/// this waits for it.
+	pub fn touch_scroll(&self, x: i64, y: i64, scroll: &TouchScroll) -> Result<bool, String> {
+		let (page_x, page_y) = self.to_page(x, y);
+		let (_, _, scale) = self.engine().video().screen();
+		let scale = if scale > 0.0 { scale } else { 1.0 };
+		let (px, notch) = (scroll.px / scale, scroll.notch / scale);
+		let more = self.eval(&format!(
+			"__bbTouchScroll({page_x}, {page_y}, {px}, {notch}, {}, {})",
+			scroll.start, scroll.inertia
+		))?;
+		Ok(more == Json::Bool(true))
 	}
 
 	/// Press and release `key` in the focused element.
