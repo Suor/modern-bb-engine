@@ -24,13 +24,16 @@ fn show_native(title: &str, text: &str) -> bool {
 		return false;
 	}
 	let tools: [(&str, Vec<String>); 3] = [
-		("zenity", vec!["--error".into(), "--no-markup".into(), format!("--title={title}"), format!("--text={text}")]),
+		("zenity", vec!["--error".into(), "--no-markup".into(), "--width=600".into(), format!("--title={title}"), format!("--text={text}")]),
 		("kdialog", vec!["--title".into(), title.into(), "--error".into(), text.into()]),
 		("xmessage", vec!["-center".into(), "-title".into(), title.into(), text.into()]),
 	];
 	tools.into_iter().any(|(tool, args)| {
 		let started = std::time::Instant::now();
-		let status = Command::new(tool).args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
+		// Drawn by the CPU (GTK 4's zenity): the box may be about graphics that don't work.
+		let mut command = Command::new(tool);
+		command.args(args).env("GSK_RENDERER", "cairo");
+		let status = command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
 		status.is_ok_and(|status| shown(status.code(), started.elapsed()))
 	})
 }

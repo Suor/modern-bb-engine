@@ -232,7 +232,8 @@ to stderr (and `log.html`, once it's open) only, since a player who double-click
 passes no arguments and sets no variables.
 
 The message box uses `zenity`, `kdialog` or `xmessage` on Linux (whichever is
-installed), `osascript` on macOS, and `MessageBoxW` on Windows. `BB_ERROR_DIALOG=0`
+installed; `zenity` drawn by the CPU, so that it shows when the GPU doesn't work),
+`osascript` on macOS, and `MessageBoxW` on Windows. `BB_ERROR_DIALOG=0`
 turns it off. The text always goes to stderr and `log.html` as well. On Linux without
 any of the three tools, and without a display (no `DISPLAY` or `WAYLAND_DISPLAY`), the
 text is only on stderr and in `log.html`.
