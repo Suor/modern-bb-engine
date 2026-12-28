@@ -188,6 +188,9 @@ struct Running {
 	/// Where the game's screen goes (see `display`), and whether the system has
 	/// exclusive fullscreen.
 	placement: Placement,
+	/// The placement's window size is still to be asked for: Wayland's compositor hasn't
+	/// taken the window out of fullscreen yet, and winit drops a size asked for before.
+	window_size_due: bool,
 	exclusive: bool,
 	/// The monitor's size and refresh rate as the desktop has them: as last seen while
 	/// the game didn't have the monitor in a mode of its own (exclusive fullscreen).
@@ -563,6 +566,7 @@ impl App {
 			target,
 			frame_rect,
 			placement,
+			window_size_due: false,
 			exclusive,
 			desktop: (monitor.size, monitor.refresh_millihertz),
 			applied: 0,
@@ -700,7 +704,7 @@ impl Running {
 		self.config.width = size.width;
 		self.config.height = size.height;
 		self.configure();
-		if self.placement.follows_window() {
+		if self.placement.follows_window() && !self.window_size_due {
 			let (width, height) = screen_scale::to_screen((size.width, size.height), self.screen_scale());
 			self.game.video().set_screen_size(i64::from(width), i64::from(height));
 		}
@@ -736,6 +740,12 @@ impl Running {
 		}
 		let changes = video.changes();
 		if changes == self.applied {
+			if self.window_size_due && self.window.fullscreen().is_none() {
+				self.window_size_due = false;
+				if let Some(size) = window_mode::request_size(&self.window, self.placement) {
+					self.resize(size);
+				}
+			}
 			return;
 		}
 		self.applied = changes;
@@ -754,7 +764,9 @@ impl Running {
 			eprintln!("video: {}x{} {placement:?}", mode.width, mode.height);
 			self.placement = placement;
 			let screen = (mode.width.max(1) as u32, mode.height.max(1) as u32);
-			if let Some(size) = window_mode::apply(&self.window, placement, &monitor, screen) {
+			let took = window_mode::apply(&self.window, placement, &monitor, screen);
+			self.window_size_due = placement.follows_window() && self.window.fullscreen().is_some();
+			if let Some(size) = took.filter(|_| !self.window_size_due) {
 				self.resize(size);
 			}
 		}

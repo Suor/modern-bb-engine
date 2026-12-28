@@ -151,12 +151,12 @@ pub fn attributes(placement: Placement, monitor: &Monitor, size: (u32, u32)) -> 
 /// fullscreen, it asks for the screen's size first, as [`attributes`] does.
 pub fn apply(window: &Window, placement: Placement, monitor: &Monitor, size: (u32, u32)) -> Option<PhysicalSize<u32>> {
 	match placement {
-		Placement::Window { decorated, width, height } => {
+		Placement::Window { decorated, .. } => {
 			window.set_fullscreen(None);
 			window.set_decorations(decorated);
 			window.set_resizable(true);
 			window.set_min_inner_size(Some(window_size(MIN_WINDOW.0, MIN_WINDOW.1)));
-			window.request_inner_size(window_size(width, height))
+			request_size(window, placement)
 		}
 		_ => {
 			window.set_min_inner_size(None::<Size>);
@@ -165,6 +165,12 @@ pub fn apply(window: &Window, placement: Placement, monitor: &Monitor, size: (u3
 			took
 		}
 	}
+}
+
+/// Ask for the size of a window's `placement`, as [`apply`] does.
+pub fn request_size(window: &Window, placement: Placement) -> Option<PhysicalSize<u32>> {
+	let Placement::Window { width, height, .. } = placement else { return None };
+	window.request_inner_size(window_size(width, height))
 }
 
 /// Put the monitor back in the desktop's mode if the game has it in one of its own
