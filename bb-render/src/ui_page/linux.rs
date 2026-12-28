@@ -1,17 +1,18 @@
 //! Linux: the browser's paints as DMA-BUFs, imported through Vulkan
 //! (`VK_EXT_external_memory_dma_buf`, wgpu-hal's `texture_from_dmabuf_fd`).
 //!
-//! CEF 154 hands out its "mappable" shared images, GBM linear buffers, one plane of
-//! BGRA: X11 reports no modifier (`DRM_FORMAT_MOD_INVALID`, the driver's implicit
-//! layout, linear for these), Wayland `DRM_FORMAT_MOD_LINEAR`. Two things this doesn't
+//! CEF 154 hands out its "mappable" shared images, GBM linear buffers, one plane of BGRA:
+//! X11 reports no modifier (`DRM_FORMAT_MOD_INVALID`, the driver's implicit layout,
+//! linear for these), Wayland `DRM_FORMAT_MOD_LINEAR`. On NVIDIA they are in its own
+//! block-linear layout, uncompressed (bb-ui's `nvidia_buffers`). Two things this doesn't
 //! do yet, both for the next CEF upgrade (they need `ash`): acquire the image from
-//! `VK_QUEUE_FAMILY_FOREIGN_EXT` with a layout that keeps its contents (tiled or
-//! compressed modifiers, CEF ≥156), and wait on Chromium's write fence (NVIDIA attaches
-//! no implicit fence to the buffer; Mesa does, so on Mesa the copy sees the finished
-//! paint). Each pooled buffer is imported once and kept (`imports`), so wgpu
-//! transitions it to a copy source only on its first paint, not before each; that is
-//! fine for linear buffers, and the foreign-queue acquire will have to be recorded
-//! before every copy.
+//! `VK_QUEUE_FAMILY_FOREIGN_EXT` with a layout that keeps its contents (compressed
+//! modifiers, CEF ≥156), and wait on Chromium's write fence (NVIDIA attaches no implicit
+//! fence to the buffer; Mesa does). CEF 154 needs no wait: Chromium hands a mappable
+//! image over once the GPU has finished it. Each pooled buffer is imported once and kept
+//! (`imports`), so wgpu transitions it to a copy source only on its first paint, not
+//! before each; that is fine for these buffers, and the foreign-queue acquire will have
+//! to be recorded before every copy.
 
 use std::os::fd::BorrowedFd;
 use std::time::Instant;
@@ -89,7 +90,7 @@ impl UiPage {
 		// Vulkan takes ownership of the fd it imports; the browser keeps its own. Ours
 		// keeps the buffer alive as long as the import.
 		let fd = buffer.fd.try_clone_to_owned().map_err(|e| format!("duplicating the paint's buffer: {e}"))?;
-		// CEF 154's buffers are linear (see the module notes).
+		// CEF 154's buffers without one are linear (see the module notes).
 		let modifier = if buffer.modifier == DRM_FORMAT_MOD_INVALID { DRM_FORMAT_MOD_LINEAR } else { buffer.modifier };
 		let size = wgpu::Extent3d { width: buffer.width, height: buffer.height, depth_or_array_layers: 1 };
 		let hal_descriptor = wgpu::hal::TextureDescriptor {

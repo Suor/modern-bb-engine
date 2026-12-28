@@ -54,6 +54,8 @@ pub mod goldens;
 mod input;
 mod ipc;
 mod late_results;
+#[cfg(target_os = "linux")]
+mod libcef_calls;
 mod live_input;
 mod local_network;
 #[cfg(target_os = "macos")]
@@ -64,6 +66,8 @@ mod memory;
 mod memory_dump;
 mod memory_dump_trace;
 mod memory_flight;
+#[cfg(target_os = "linux")]
+mod nvidia_buffers;
 mod opening;
 mod page_frames;
 mod page_gone;
@@ -199,6 +203,11 @@ pub fn run_subprocess() -> Option<i32> {
 		#[cfg(target_os = "linux")]
 		if let Err(e) = unsafe { fonts::hint_fully() } {
 			eprintln!("bb-ui: the page's text won't be laid out in whole pixels: {e}");
+		}
+		// SAFETY: CEF isn't started yet.
+		#[cfg(target_os = "linux")]
+		if let Err(e) = unsafe { nvidia_buffers::drawable() } {
+			eprintln!("bb-ui: the page can't be drawn on an NVIDIA GPU: {e}");
 		}
 		#[cfg(target_os = "macos")]
 		if let Err(e) = mac::install_application() {
