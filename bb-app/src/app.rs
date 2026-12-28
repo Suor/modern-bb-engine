@@ -29,6 +29,7 @@ use bb_app::steam::SteamStats;
 use bb_app::surface_trouble::{Outcome, SurfaceTrouble};
 use bb_app::settings::Settings;
 use bb_app::wheel::touchpad::{Scroll, Touch, Touchpad};
+use bb_app::wheel::x11::{Turn, Turns};
 use bb_app::wheel::{self, Notches};
 use bb_app::pacing::Pacer;
 use bb_app::platform::WindowEnd;
@@ -276,6 +277,8 @@ struct Running {
 	wheel: Notches,
 	/// The touchpad's gesture over the UI (see `wheel::touchpad`).
 	touchpad: Touchpad,
+	/// On X11, tells the touchpad's scrolls from a wheel's.
+	x11_turns: Option<Turns>,
 	/// The modifier keys held.
 	modifiers: ModifiersState,
 	/// The engine's code each key held down was pressed as: its release comes as the
@@ -602,6 +605,7 @@ impl App {
 			data_dir: self.options.data_dir.clone(),
 			wheel: Notches::default(),
 			touchpad: Touchpad::default(),
+			x11_turns: platform::on_x11(event_loop).then(Turns::default),
 			modifiers: ModifiersState::empty(),
 			keys_down: HashMap::new(),
 			system_combo: SystemCombo::default(),
@@ -1093,10 +1097,21 @@ impl Running {
 			// A touchpad's pixels to the UI (see `wheel::touchpad`), else whole notches, each
 			// to the UI or the states (see `wheel`).
 			WindowEvent::MouseWheel { delta, phase, .. } => {
-				match delta {
-					MouseScrollDelta::PixelDelta(p) if wheel::pixels_per_notch() == wheel::PIXELS_PER_NOTCH => {
-						let momentum = wheel::momentum();
-						let touch = Touch { at: Instant::now(), px: p.y, phase: *phase, momentum };
+				let at = Instant::now();
+				let moved = match (delta, &mut self.x11_turns) {
+					(MouseScrollDelta::PixelDelta(p), _) if wheel::pixels_per_notch() == wheel::PIXELS_PER_NOTCH => {
+						Some((p.y, *phase))
+					}
+					(MouseScrollDelta::LineDelta(x, y), Some(turns)) => match turns.tell(*x, *y, at) {
+						Turn::Touch { px, phase } => Some((px * self.window.scale_factor(), phase)),
+						Turn::Nothing => return Ok(()),
+						Turn::Wheel => None,
+					},
+					_ => None,
+				};
+				match moved {
+					Some((px, phase)) => {
+						let touch = Touch { at, px, phase, momentum: wheel::momentum() };
 						if self.touchpad.touch(touch, self.game.over_page(), !wheel::SYSTEM_GLIDES) {
 							if self.input_log {
 								eprintln!("input: touchpad {touch:?} ({}): the page's", wheel::describe_event());
@@ -1104,7 +1119,7 @@ impl Running {
 							return Ok(());
 						}
 					}
-					_ => self.touchpad.stop(),
+					None => self.touchpad.stop(),
 				}
 				let turn = wheel::notches(delta, self.window.scale_factor(), wheel::pixels_per_notch());
 				let turned = self.wheel.add(turn);

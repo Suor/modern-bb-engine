@@ -6,7 +6,8 @@
 //!
 //! The fingers' leaving is the end of winit's touch phase (Wayland's `axis_stop`). macOS
 //! goes on with events of its own then, handed here as `momentum`, so nothing is added
-//! there. X11 and Windows give no pixels, only parts of a notch.
+//! there. X11's parts of a notch are told from a wheel's and made pixels ([`super::x11`]).
+//! Windows gives parts of a notch too, and no end.
 
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
@@ -14,7 +15,7 @@ use std::time::{Duration, Instant};
 use winit::event::TouchPhase;
 
 /// Fingers still for this long begin a new gesture (a system may not say it ended).
-const GAP: Duration = Duration::from_millis(200);
+pub(super) const GAP: Duration = Duration::from_millis(200);
 
 /// The last moves the inertia's speed is taken from.
 const SPEED_OVER: Duration = Duration::from_millis(100);

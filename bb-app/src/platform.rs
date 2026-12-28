@@ -10,6 +10,19 @@ pub fn exclusive_fullscreen(event_loop: &ActiveEventLoop) -> bool {
 	!event_loop.is_wayland()
 }
 
+/// Whether the window is on X11, whose touchpads scroll by parts of a notch
+/// (`wheel::x11`).
+#[cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))]
+pub fn on_x11(event_loop: &ActiveEventLoop) -> bool {
+	use winit::platform::x11::ActiveEventLoopExtX11;
+	event_loop.is_x11()
+}
+
+#[cfg(not(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android")))))]
+pub fn on_x11(_event_loop: &ActiveEventLoop) -> bool {
+	false
+}
+
 /// macOS: no. Its fullscreen is a borderless window in a Space of its own; an exclusive
 /// mode switches the display's mode (a 5K Retina display's 5120x2880 is a 1x mode, so
 /// the window's scale changed under it and it came out twice the size).

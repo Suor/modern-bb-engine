@@ -15,6 +15,7 @@
 #[cfg(target_os = "macos")]
 mod mac;
 pub mod touchpad;
+pub mod x11;
 
 use winit::event::MouseScrollDelta;
 
