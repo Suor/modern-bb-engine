@@ -179,6 +179,7 @@ fn options() -> Result<(app::Options, SteamOptions, Option<bb_app::logs::folder:
 		saves: None,
 		steam_build: false,
 		steam: None,
+		launch_token: None,
 		cef_log: None,
 		fps: false,
 		snapshots_dir: None,
@@ -363,6 +364,8 @@ fn main() -> ExitCode {
 			None => None,
 		};
 		options.steam_build = bb_app::steam::is_steam_install(&options.data_dir);
+		// SAFETY: no other thread runs yet, as for Steam's start.
+		options.launch_token = unsafe { bb_app::launch_token::LaunchToken::take() };
 		// SAFETY: no other thread runs yet (Steam's start sets the app id in the
 		// environment): the stats logger, the renderer's and the page's start after it.
 		options.steam = unsafe { bb_app::steam::start(&options.data_dir, &steam) };

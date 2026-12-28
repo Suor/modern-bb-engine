@@ -16,6 +16,7 @@ pub mod heap_profile;
 pub mod icon;
 pub mod install;
 pub mod keys;
+pub mod launch_token;
 pub mod log_records;
 pub mod logs;
 pub mod memory_snapshot;

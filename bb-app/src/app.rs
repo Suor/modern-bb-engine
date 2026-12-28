@@ -73,6 +73,8 @@ pub struct Options {
 	/// Steam's API, started on a Steam install (see `bb_app::steam`); achievements off
 	/// without it.
 	pub steam: Option<Rc<SteamStats>>,
+	/// What the launcher told bb to show its window by.
+	pub launch_token: Option<bb_app::launch_token::LaunchToken>,
 	/// Where CEF writes its log (beside log.html, see `main`); without one, in its
 	/// temporary profile.
 	pub cef_log: Option<PathBuf>,
@@ -287,6 +289,8 @@ struct Running {
 	system_combo: SystemCombo,
 	/// Steam's API, whose callbacks run once a frame.
 	steam: Option<Rc<SteamStats>>,
+	/// Until the first frame is presented.
+	launch_token: Option<bb_app::launch_token::LaunchToken>,
 	/// With `BB_FRAME_TIMES=PATH`, each frame's time by span goes to that file (see
 	/// `bb_render::frame_timing`); with `BB_FRAME_TIMES_GPU=1` too, each frame waits for
 	/// the GPU, as the span `gpu`.
@@ -610,6 +614,7 @@ impl App {
 			keys_down: HashMap::new(),
 			system_combo: SystemCombo::default(),
 			steam: self.options.steam.clone(),
+			launch_token: self.options.launch_token.take(),
 			frame_times: FrameTimes::from_env(),
 			snapshots: MemorySnapshots::new(self.options.snapshots_dir.clone(), self.options.memory_snapshot_v8),
 			taken_keys: HashSet::new(),
@@ -1006,6 +1011,9 @@ impl Running {
 				self.game.forget_shown();
 				log_surface(SurfaceTrouble::failed(&mut self.surface_trouble, "present", &error_text(&e), Instant::now()));
 			} else {
+				if let Some(token) = self.launch_token.take() {
+					token.window_shown(&self.window, event_loop);
+				}
 				self.game.presented();
 				self.mouse_refresh.presented();
 			}
