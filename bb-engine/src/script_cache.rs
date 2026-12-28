@@ -21,17 +21,17 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Bump to invalidate every cache generation (e.g. when the file format changes).
 /// 2: compiled sources are named `<path>.nut`, as the original names them.
-const FORMAT_VERSION: u32 = 2;
+/// 3: the key has no archive.
+const FORMAT_VERSION: u32 = 3;
 const MAGIC: &[u8; 4] = b"BBSC";
 
 /// What an entry was derived from. Two loads with equal keys must produce identical
-/// bytes.
+/// bytes. The archive isn't part of it: a mod's new build, under a new name, finds the
+/// scripts it didn't change.
 pub struct CacheKey<'a> {
 	/// What was done to the input: `"cnut"` (decrypt + transcode) or `"nut"` (compile).
 	pub kind: &'a str,
-	/// The archive the entry came from.
-	pub archive: &'a Path,
-	/// The entry's path inside the archive.
+	/// The entry's path inside its archive.
 	pub entry: &'a str,
 	/// The CRC32 and uncompressed size the archive's central directory records.
 	pub crc32: u32,
@@ -44,11 +44,7 @@ pub struct CacheKey<'a> {
 impl CacheKey<'_> {
 	fn encode(&self) -> Vec<u8> {
 		let mut out = Vec::new();
-		for part in [
-			self.kind.as_bytes(),
-			self.archive.as_os_str().as_encoded_bytes(),
-			self.entry.as_bytes(),
-		] {
+		for part in [self.kind.as_bytes(), self.entry.as_bytes()] {
 			out.extend_from_slice(part);
 			out.push(0);
 		}
@@ -202,12 +198,11 @@ fn parse_header(data: &[u8], key: &[u8]) -> Option<usize> {
 mod tests {
 	use super::{CacheKey, ScriptCache, root};
 	use std::ffi::OsString;
-	use std::path::{Path, PathBuf};
+	use std::path::PathBuf;
 
 	fn key(entry: &str, crc32: u32) -> CacheKey<'_> {
 		CacheKey {
 			kind: "cnut",
-			archive: Path::new("/x/data_001.dat"),
 			entry,
 			crc32,
 			size: 3,

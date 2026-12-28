@@ -13,7 +13,7 @@
 //! vanilla script only when its time is after the `.cnut`'s.
 //!
 //! With a [`ScriptCache`], a `.cnut`'s transcoded bytecode is kept on disk, keyed on
-//! the archive entry (path, CRC32, size), so a warm start skips decrypt + transcode.
+//! the archive's entry (its path inside, CRC32, size), so a warm start skips decrypt + transcode.
 
 mod merged;
 
@@ -160,10 +160,8 @@ impl DatScriptSource {
 		if let (Some(cache), Some(context)) = (&self.cache, context)
 			&& let Some((crc32, size)) = archive.entry_meta(nut)
 		{
-			let archive_path = archive.real_path().to_path_buf();
 			let key = CacheKey {
 				kind: "nut",
-				archive: &archive_path,
 				entry: nut,
 				crc32,
 				size,
@@ -186,10 +184,8 @@ impl DatScriptSource {
 		let (Some(cache), Some((crc32, size))) = (&self.cache, archive.entry_meta(cnut)) else {
 			return transcode(archive).map(LoadedScript::Bytecode);
 		};
-		let archive_path = archive.real_path().to_path_buf();
 		let key = CacheKey {
 			kind: "cnut",
-			archive: &archive_path,
 			entry: cnut,
 			crc32,
 			size,
@@ -246,10 +242,8 @@ impl ScriptSource for DatScriptSource {
 		let Some((crc32, size)) = archive.entry_meta(&nut) else {
 			return;
 		};
-		let archive_path = archive.real_path().to_path_buf();
 		let key = CacheKey {
 			kind: "nut",
-			archive: &archive_path,
 			entry: &nut,
 			crc32,
 			size,
