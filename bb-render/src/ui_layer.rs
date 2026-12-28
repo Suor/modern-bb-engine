@@ -29,14 +29,14 @@ fn vs_main(@builtin(vertex_index) i: u32) -> Out {
 
 @fragment
 fn fs_main(f: Out) -> @location(0) vec4<f32> {
-	// A texel a pixel; nothing past the page (a pixel short of the frame, when the
-	// scale doesn't divide the screen).
+	// A texel a pixel. The page is less than its scale short of the frame when that doesn't
+	// divide the screen: its edge goes on there. Further off it's of another size: nothing.
 	let at = vec2<u32>(f.position.xy);
 	let size = textureDimensions(page);
-	if (at.x >= size.x || at.y >= size.y) {
+	if (at.x >= size.x + 4u || at.y >= size.y + 4u) {
 		return vec4<f32>(0.0);
 	}
-	return textureLoad(page, at, 0);
+	return textureLoad(page, min(at, size - 1u), 0);
 }
 ";
 
@@ -51,6 +51,10 @@ pub struct UiLayer {
 }
 
 impl UiLayer {
+	/// How many pixels short of the frame the page may be, its edge covering them. The same
+	/// is in the shader.
+	pub const SHORT: u32 = 4;
+
 	/// The bytes the page's texture takes on the GPU (none before its first paint).
 	pub fn bytes(&self) -> u64 {
 		self.page.bytes()

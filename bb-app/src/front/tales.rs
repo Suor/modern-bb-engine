@@ -9,7 +9,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use bb_assets::Image;
-use bb_render::{Gpu, RenderTarget};
+use bb_render::{Gpu, RenderTarget, UiLayer};
 use bb_ui::host::{FrameBuffer, UiSession};
 use bb_ui::json::Json;
 use squirrel::{SQVM, SqArray, SqRef, SqStrongRef, SqTable};
@@ -98,13 +98,13 @@ fn page_now(session: &UiSession) -> Result<FrameBuffer, String> {
 /// Blend a premultiplied `layer`, `width` pixels wide, its colours at `channels`, over
 /// `image` from the top-left, as `UiLayer` does the page.
 fn draw_over(image: &mut Image, layer: &[u8], width: u32, channels: [usize; 4]) {
-	let stride = width as usize * 4;
-	let height = (image.height as usize).min(layer.len() / stride);
-	let width = image.width.min(width) as usize;
-	for y in 0..height {
-		let under = &mut image.rgba[y * image.width as usize * 4..][..width * 4];
-		let over = &layer[y * stride..][..width * 4];
-		for (u, o) in under.chunks_exact_mut(4).zip(over.chunks_exact(4)) {
+	let (columns, rows) = (width as usize, layer.len() / (width as usize * 4));
+	let across = (image.width as usize).min(columns + UiLayer::SHORT as usize);
+	for y in 0..(image.height as usize).min(rows + UiLayer::SHORT as usize) {
+		let under = &mut image.rgba[y * image.width as usize * 4..][..across * 4];
+		let over = &layer[y.min(rows - 1) * columns * 4..][..columns * 4];
+		for (x, u) in under.chunks_exact_mut(4).enumerate() {
+			let o = &over[x.min(columns - 1) * 4..][..4];
 			for (c, from) in channels.into_iter().enumerate() {
 				let kept = u32::from(u[c]) * (255 - u32::from(o[3]));
 				u[c] = (u32::from(o[from]) + (kept + 127) / 255).min(255) as u8;
