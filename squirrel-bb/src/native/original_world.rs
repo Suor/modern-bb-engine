@@ -31,6 +31,10 @@ impl OriginalWorld for EngineWorld {
 		Ok(())
 	}
 
+	fn set_loading(&self, on: bool) {
+		self.entities.ids().set_loading(on);
+	}
+
 	fn set_virtual_time(&self, seconds: f64) {
 		self.time.set_virtual_seconds(seconds);
 	}

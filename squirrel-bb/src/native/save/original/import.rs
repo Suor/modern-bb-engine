@@ -67,6 +67,20 @@ pub(crate) fn load(
 	if let Some(before) = before {
 		before.run(vm, &cx.stream);
 	}
+	world.set_loading(true);
+	let read = load_scene(world, cx, version);
+	world.set_loading(false);
+	read?;
+	if let Some(after) = after {
+		after.run(vm, &cx.stream);
+	}
+	let mask = fog::read(&mut cx.reader.borrow_mut(), version)?;
+	world.load_fog(mask)
+}
+
+/// The map, its entities, the rosters and all their scripts' data.
+fn load_scene(world: &dyn OriginalWorld, cx: &LoadCx, version: i64) -> Result<(), String> {
+	let vm = cx.vm;
 	let (vtime, scene) = {
 		let mut r = cx.reader.borrow_mut();
 		let vtime = if version <= 49 { f64::from(r.f32()?) } else { r.f64()? };
@@ -110,9 +124,5 @@ pub(crate) fn load(
 		};
 		target.call_method(vm, "onDeserialize", (cx.stream.clone(),))?;
 	}
-	if let Some(after) = after {
-		after.run(vm, &cx.stream);
-	}
-	let mask = fog::read(&mut cx.reader.borrow_mut(), version)?;
-	world.load_fog(mask)
+	Ok(())
 }

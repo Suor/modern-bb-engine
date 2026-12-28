@@ -22,6 +22,10 @@ pub(crate) trait OriginalWorld {
 	/// entity, unit and roster goes (nothing runs for them).
 	fn clear(&self, vm: &SQVM) -> Result<(), String>;
 
+	/// The save's entities are being read, or no more: those a script makes meanwhile
+	/// get no id of their own.
+	fn set_loading(&self, on: bool);
+
 	/// The virtual time, in seconds.
 	fn set_virtual_time(&self, seconds: f64);
 

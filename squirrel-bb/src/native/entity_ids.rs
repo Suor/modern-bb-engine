@@ -14,19 +14,26 @@ use std::rc::Rc;
 /// The first id handed out, as in the original (its first decoration's).
 pub const FIRST: i64 = 1;
 
+/// The id of whatever a script makes while a save's entities are read, as in the
+/// original: the next one might be a saved entity's, not read yet.
+const LOADING: i64 = 0;
+
 /// The shared counter (cheap to clone; clones share it).
 #[derive(Clone)]
-pub struct EntityIds(Rc<Cell<i64>>);
+pub struct EntityIds(Rc<Cell<i64>>, Rc<Cell<bool>>);
 
 impl Default for EntityIds {
 	fn default() -> Self {
-		EntityIds(Rc::new(Cell::new(FIRST)))
+		EntityIds(Rc::new(Cell::new(FIRST)), Rc::default())
 	}
 }
 
 impl EntityIds {
 	/// Hand out the next id.
 	pub(crate) fn next(&self) -> i64 {
+		if self.1.get() {
+			return LOADING;
+		}
 		let id = self.0.get();
 		self.0.set(id + 1);
 		id
@@ -35,6 +42,11 @@ impl EntityIds {
 	/// The id the next entity will get (what a save keeps).
 	pub(crate) fn peek(&self) -> i64 {
 		self.0.get()
+	}
+
+	/// Whether a save's entities are being read: no new ids then (see [`LOADING`]).
+	pub(crate) fn set_loading(&self, on: bool) {
+		self.1.set(on);
 	}
 
 	/// Continue from `next` (a loaded save's counter).
