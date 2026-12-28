@@ -123,6 +123,7 @@ fn start_in_gamescope(dir: &Path, (width, height): (u32, u32), refresh: Option<u
 		.args(["--backend", "headless", "--expose-wayland"])
 		.args(["-W", &width.to_string(), "-H", &height.to_string()])
 		.args(refresh.map(|r| ["-r".to_string(), r.to_string()]).into_iter().flatten())
+		.args(refresh.and_then(|_| game_gpu()).map(|id| ["--prefer-vk-device".to_string(), id]).into_iter().flatten())
 		.arg("--")
 		.args([
 			"sh",
@@ -184,6 +185,13 @@ fn start_in_gamescope(dir: &Path, (width, height): (u32, u32), refresh: Option<u
 		status: std::fs::read_to_string(&status).expect("bb's exit status").trim().to_string(),
 		stderr: std::fs::read_to_string(&stderr).unwrap_or_default(),
 	})
+}
+
+/// The GPU `bb` draws with, as gamescope takes it. The tests that time frames show them on
+/// a display of that GPU: a copy to another's (a laptop's) misses refreshes of its own.
+fn game_gpu() -> Option<String> {
+	let info = bb_render::Gpu::headless().ok()?.device.adapter_info();
+	Some(format!("{:04x}:{:04x}", info.vendor, info.device))
 }
 
 /// The `bb` to run: the one `BB_TEST_BIN` names, else this build's. A runner that builds
@@ -656,6 +664,12 @@ fn broken_mods(dir: &Path) -> PathBuf {
 #[cfg(target_os = "linux")]
 #[test]
 fn a_failed_start_takes_its_window_down_before_the_message_box() {
+	// Without it the stand-in would fail, and bb show a real message box, nobody there to
+	// close it.
+	if let Err(e) = Command::new("xwininfo").arg("-version").stdout(Stdio::null()).stderr(Stdio::null()).status() {
+		bb_engine::harness::skip(format!("no xwininfo ({e})"));
+		return;
+	}
 	let dir = run_dir("failed_start_window");
 	let (bin, state, settings) = (dir.join("bin"), dir.join("window_state.txt"), dir.join("settings.cfg"));
 	std::fs::create_dir_all(&bin).unwrap();

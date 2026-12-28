@@ -46,6 +46,9 @@ const SEED: &str = "bbuitest";
 /// reset `m.LastAutoAttackPath` to 0 (`world_state.onMouseInput`).
 const MARK: &str = "::World.State.m.LastAutoAttackPath = 12345.0;";
 
+/// The label of the opening event's button, "Huzzah!" in English.
+const INTRO_BUTTON: &str = "::new(\"scripts/events/events/scenario/early_access_intro_event\").m.Screens[0].Options[0].Text";
+
 /// Whether a click reached the world state since it was marked.
 fn clicked(game: &Game) -> Result<bool, String> {
 	let engine = game.front().engine();
@@ -672,12 +675,23 @@ fn escape(game: &mut Game, gpu: &Gpu, target: &RenderTarget) -> Result<(), Strin
 	Ok(())
 }
 
+/// Whether the page shows the main menu's buttons (not the in-game menu's, the same module).
+fn main_menu_shows_buttons(game: &Game) -> Result<bool, String> {
+	let shown = game.front().session().eval(
+		"Array.prototype.some.call(document.querySelectorAll('.main-menu-module:not(.is-world-map) .ui-control'),
+			function (el) { return el.offsetParent !== null; }) ? 1 : 0",
+	)?;
+	Ok(shown.as_i64() == Some(1))
+}
+
 /// The in-game menu's Quit, as a player quits (Escape, then a click on Quit): the main
 /// menu comes back, and the game goes on. Escape there finishes the scripts' last state,
 /// which ends the original, and `bb` exits.
 fn quits_from_the_in_game_menu(game: &mut Game, gpu: &Gpu, target: &RenderTarget) -> Result<(), String> {
 	escape(game, gpu, target)?;
-	let (qx, qy) = game.front().session().locate_when_ready("Quit", Duration::from_secs(30))?;
+	// By its place, the last: its label is the install's language's.
+	let button = "css:.main-menu-module.is-world-map .row:last-child .ui-control";
+	let (qx, qy) = game.front().session().locate_when_ready(button, Duration::from_secs(30))?;
 	game.mouse_moved(i64::from(qx), i64::from(qy))?;
 	game.mouse_button(Mouse::LeftButton, true)?;
 	game.mouse_button(Mouse::LeftButton, false)?;
@@ -685,7 +699,7 @@ fn quits_from_the_in_game_menu(game: &mut Game, gpu: &Gpu, target: &RenderTarget
 	loop {
 		play(game, gpu, target, 0.2)?;
 		let names = game.front().engine().root_state().state_names();
-		if names == ["MainMenuState"] && game.front().session().visible_buttons()?.iter().any(|b| b == "New Campaign") {
+		if names == ["MainMenuState"] && main_menu_shows_buttons(game)? {
 			break;
 		}
 		if std::time::Instant::now() > deadline {
@@ -841,7 +855,9 @@ fn check(gpu: &Gpu) -> Result<(), String> {
 	let session = game.front().session();
 	// The opening event, over the world. The page is at UI scale 1: its pixels are
 	// the screen's.
-	let (bx, by) = session.locate_when_ready("Huzzah!", Duration::from_secs(180))?;
+	// Its button as the install's event labels it: a translated one doesn't say "Huzzah!".
+	let huzzah = script_string(&game, INTRO_BUTTON)?;
+	let (bx, by) = session.locate_when_ready(&huzzah, Duration::from_secs(180))?;
 	session.run_frames(1.0)?;
 	if fps_shown(&game)?.is_some() {
 		return Err("the FPS display shows by default".into());
@@ -887,7 +903,7 @@ fn check(gpu: &Gpu) -> Result<(), String> {
 	game.mouse_button(Mouse::LeftButton, false)?;
 	let session = game.front().session();
 	let deadline = std::time::Instant::now() + Duration::from_secs(30);
-	while session.shows_text("Huzzah!")? {
+	while session.shows_text(&huzzah)? {
 		if std::time::Instant::now() >= deadline {
 			return Err("the event stayed after its button was clicked".into());
 		}
@@ -945,10 +961,26 @@ fn check(gpu: &Gpu) -> Result<(), String> {
 fn a_busy_page_holds_a_click_not_the_window(game: &mut Game) -> Result<(), String> {
 	game.front().engine().run_script(MARK, "mark")?;
 	let session = game.front().session();
-	session.eval("setTimeout(function () { var until = Date.now() + 1500; while (Date.now() < until) {} }, 0); 0")?;
+	// The page tells a server as it gets busy: it can't tell the game any more.
+	let server = LocalServer::start()?;
+	session.eval(&format!(
+		"setTimeout(function () {{
+			var xhr = new XMLHttpRequest();
+			xhr.open('GET', 'http://127.0.0.1:{}/busy', true);
+			xhr.send();
+			var until = Date.now() + 1500;
+			while (Date.now() < until) {{}}
+		}}, 0); 0",
+		server.port
+	))?;
 	session.unpark();
-	// Time for the timer to start.
-	std::thread::sleep(Duration::from_millis(100));
+	let asked = Instant::now();
+	while server.requests().is_empty() {
+		if asked.elapsed() > Duration::from_secs(10) {
+			return Err("the page never got busy".into());
+		}
+		std::thread::sleep(Duration::from_millis(1));
+	}
 	let start = Instant::now();
 	game.mouse_button(Mouse::LeftButton, true)?;
 	// The map's click may stop with an error once it reaches the state (see `check`).
