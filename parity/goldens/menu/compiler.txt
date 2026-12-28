@@ -1,4 +1,4 @@
-# captured 2026-11-17 from Battle Brothers 1.5.2.3 (vanilla + zzz_bbtales_runner.zip, parity_menu_script_load_errors.zip)
+# captured 2026-12-28 from Battle Brothers 1.5.2.3 (vanilla + zzz_bbtales_runner.zip, parity_menu_script_load_errors.zip)
 PROBE "a" in tb == false = bool false
 PROBE "b" in tb == false = bool false
 PROBE "a" in tb && false = bool false
@@ -11,3 +11,6 @@ PROBE enum E { A = false } = string ERROR scalar expected : integer,float or str
 PROBE } else { } on the same line as the next statement = string ERROR end of statement expected (; or lf)
 PROBE case on a local, matching = string two, two after: true
 PROBE case on a local, not matching = string default, two after: false
+PROBE \u in a string = string ERROR unrecognised escaper char
+PROBE rawcall is a name = integer 1
+PROBE __LINE__ is a name = integer 1

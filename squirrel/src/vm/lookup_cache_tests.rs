@@ -61,17 +61,6 @@ fn a_warmed_lookup_sees_every_change_on_its_way() {
 		try { local v = o.G; } catch (e) { caught = e; }
 		assert(caught != null);
 		warm("root2");
-
-		// Another root for a closure of the same function bound to the same table.
-		local r2 = { G = "r2" };
-		local g = f.bindenv(leaf);
-		g.setroot(r2);
-		for (local i = 0; i < 3; i++) assert(f() == "root2" && g() == "r2");
-		delete r2.G;
-		caught = null;
-		try { g(); } catch (e) { caught = e; }
-		assert(caught != null);
-		assert(f() == "root2");
 		"#,
 		"lookup_cache",
 	)

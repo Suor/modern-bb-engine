@@ -10,6 +10,10 @@ menu/vm | int 1 shl 31 | 64-bit integers: no wrap at 2^31
 menu/vm | int -1 ushr 1 | 64-bit integers: a logical shift of -1 keeps 63 bits
 menu/math | abs(-2147483648) | 64-bit integers: abs(INT_MIN) does not overflow
 
+# The same error, ours tells the counts too.
+menu/builtins | map with an index | the error tells how many parameters were passed and required
+menu/builtins | apply with an index | the error tells how many parameters were passed and required
+
 # The original reads uninitialized memory here (a stale pointer when probed); ours is
 # transparent black.
 menu/color_vec | createColor #xyz RGBA | malformed '#' colour: the original returns stack garbage

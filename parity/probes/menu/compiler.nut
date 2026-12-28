@@ -41,3 +41,6 @@ p("case on a local, not matching", function() {
 	switch (x) { case two: r = "two"; break; default: r = "default"; }
 	return r + ", two after: " + two;
 });
+p("\\u in a string", compiled("return \"\\u0041\";"));
+p("rawcall is a name", compiled("local rawcall = 1; return rawcall;"));
+p("__LINE__ is a name", compiled("local __LINE__ = 1; return __LINE__;"));

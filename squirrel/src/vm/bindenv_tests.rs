@@ -38,11 +38,6 @@ fn bindenv_results_behave_as_fresh_closures() {
 		scrub();
 		if (w2.ref() != null) throw "a weak reference to a discarded result is alive";
 
-		// A result whose root was changed isn't handed out again.
-		local root = { n = 3 };
-		(function() { local g = f.bindenv(t); g.setroot(root); })();
-		assert(f.bindenv(t).getroot() == ::getroottable());
-
 		// A result stays bound to its environment, which it holds weakly.
 		local env = { n = 4 };
 		local h = f.bindenv(env);

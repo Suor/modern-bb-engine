@@ -199,7 +199,7 @@ fn instances_do_not_share_mutable_member_state() {
 		local b = this.new("scripts/nomad");
 		a.m.HP = 100;
 		assert(a.m.HP == 100);
-		assert(b.m.HP == 15, "second instance is independent");
+		assert(b.m.HP == 15); // the second instance is independent
 		"#,
 		"independence_test",
 	)
