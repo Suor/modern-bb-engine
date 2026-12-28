@@ -99,7 +99,7 @@ full-screen UI animations at the display's rate, but the GPU path is required.
 | AMD | RDNA 4 (RX 9070 XT) | Mesa 26.0.3 RADV | [measured] 2026-10-21 |
 | Intel | Broadwell (5th gen Core, 2014) | Mesa ANV | [driver docs] Ivy Bridge and Haswell use Mesa's `hasvk` instead; whether it imports DMA-BUFs here is not verified |
 | NVIDIA | Maxwell (GeForce GTX 750 / 900, 2014) | NVIDIA's driver **515 or later**, with `nvidia-drm.modeset=1` | [driver docs] 515.48.07 (May 2022) is the first stable driver with `VK_EXT_external_memory_dma_buf`. Kepler (GeForce 600/700) stops at the 470 legacy driver, so **Kepler is not supported** |
-| NVIDIA | RTX 4090 Laptop | NVIDIA's driver 615.71 | [measured] 2026-12-28, in gamescope and KWin drawing on it: Wayland and X11, alone (the laptop's Intel GPU hidden from the game) and beside the Intel GPU. |
+| NVIDIA | RTX 4090 Laptop | NVIDIA's driver 615.71 | [measured] 2026-12-28, in gamescope and KWin drawing on it: Wayland and X11, alone (the laptop's Intel GPU hidden from the game) and beside the Intel GPU. An X server with a driver before 595 has no DRI3: checked only with DRI3 hidden from Chromium, not with such a driver |
 | NVIDIA | any | nouveau (NVK) | not checked |
 
 **Not enough** [measured, 2026-10-21, in a headless gamescope on the RX 9070 XT]:

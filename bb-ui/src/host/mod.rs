@@ -68,6 +68,8 @@ mod memory_dump_trace;
 mod memory_flight;
 #[cfg(target_os = "linux")]
 mod nvidia_buffers;
+#[cfg(target_os = "linux")]
+mod nvidia_x11;
 mod opening;
 mod page_frames;
 mod page_gone;
@@ -206,7 +208,7 @@ pub fn run_subprocess() -> Option<i32> {
 		}
 		// SAFETY: CEF isn't started yet.
 		#[cfg(target_os = "linux")]
-		if let Err(e) = unsafe { nvidia_buffers::drawable() } {
+		if let Err(e) = unsafe { nvidia_buffers::drawable().and_then(|()| nvidia_x11::answer_dri3()) } {
 			eprintln!("bb-ui: the page can't be drawn on an NVIDIA GPU: {e}");
 		}
 		#[cfg(target_os = "macos")]
