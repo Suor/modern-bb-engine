@@ -65,15 +65,26 @@ impl Provider<'_> {
 	}
 
 	/// Whether its file `name` and `other`'s file `other_name` have the same content: by
-	/// CRC32 and size between two archives, else by their bytes.
+	/// CRC32 and size between two archives, else by their bytes (read only if their sizes
+	/// are the same: a pack of mods holds whole zips, tens of MB).
 	pub(super) fn same_content(&self, name: &str, other: &Provider, other_name: &str) -> bool {
 		if let (Source::Archive(a), Source::Archive(b)) = (&self.source, &other.source) {
 			return a.entry_meta(name).is_some() && a.entry_meta(name) == b.entry_meta(other_name);
+		}
+		if self.size(name) != other.size(other_name) {
+			return false;
 		}
 		let (Some(mine), Some(theirs)) = (self.read(name), other.read(other_name)) else {
 			return false;
 		};
 		mine == theirs
+	}
+
+	fn size(&self, name: &str) -> Option<u64> {
+		match &self.source {
+			Source::Archive(archive) => archive.entry_meta(name).map(|(_, size)| size),
+			Source::Dir(dir, _) => std::fs::metadata(dir.join(name)).ok().map(|m| m.len()),
+		}
 	}
 
 	fn read(&self, name: &str) -> Option<Vec<u8>> {
