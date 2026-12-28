@@ -25,6 +25,34 @@ pub fn missing(error: &str) -> Option<&str> {
 	error.find(MARK).map(|at| &error[at + MARK.len()..])
 }
 
+/// What starts the error of a game its graphics card, driver or display let down.
+const GRAPHICS: &str = "the graphics failed: ";
+
+/// An error for a game that can't go on because of the graphics card, its driver or the
+/// display: `what` tells the player what happened and what to do.
+pub fn graphics_failure(what: impl std::fmt::Display) -> String {
+	format!("{GRAPHICS}{what}")
+}
+
+/// What the player is told, if `error` is a [`graphics_failure`].
+pub fn graphics(error: &str) -> Option<&str> {
+	error.strip_prefix(GRAPHICS)
+}
+
+/// What the player is told of the GPU's failure.
+pub fn gpu_failure(failure: &bb_render::GpuFailure) -> String {
+	graphics_failure(match failure {
+		bb_render::GpuFailure::OutOfMemory => "the graphics card ran out of memory. Close other programs that use it \
+			 (browsers, other games) or choose a lower resolution, then start the game again to go on from your \
+			 last save."
+			.to_string(),
+		bb_render::GpuFailure::Lost(why) => format!(
+			"the graphics driver stopped working ({why}). Start the game again to go on from your last save. If it \
+			 happens again, update the driver and restart the computer."
+		),
+	})
+}
+
 /// The minimum requirements for this operating system, in a sentence or two.
 pub fn minimum() -> &'static str {
 	if cfg!(target_os = "linux") {
@@ -51,6 +79,12 @@ pub fn minimum() -> &'static str {
 pub fn explain(error: &str, logs: Option<&std::path::Path>) -> Option<String> {
 	let missing = missing(error)?;
 	let mut text = format!("Battle Brothers can't start on this computer: {missing}.\n\n{}\n\n", minimum());
+	if cfg!(any(target_os = "linux", windows)) {
+		text.push_str(
+			"If your GPU is among these, its driver is missing, too old or was updated since the computer \
+			 started: update it and restart the computer.\n\n",
+		);
+	}
 	text.push_str("The minimum requirements are in docs/requirements.md beside bb.");
 	if let Some(logs) = logs {
 		text.push_str(&format!("\nDetails: log.html and cef.log in {}", logs.display()));

@@ -201,6 +201,7 @@ cache and the script cache was empty.
 
 The message names the first thing missing:
 
+- `no graphics driver the game can use was found`
 - `no hardware GPU was found, only the software renderer …`
 - `the GPU has no usable Vulkan driver (… runs through Gl only)`
 - `the GPU's Vulkan driver (…) can't import DMA-BUF buffers (VK_EXT_external_memory_dma_buf), which the UI needs`
@@ -211,6 +212,23 @@ The message names the first thing missing:
 - `Chromium couldn't draw the UI on the GPU (…)`: the GPU passed the checks, but no UI
   frame arrived within 10 s. This is a driver problem the checks can't see in advance.
   Chromium's own log (`cef.log`, beside `log.html`) says why.
+
+Without a display to open its window on, the game says so and ends.
+
+## When the graphics fail later
+
+The game ends with a message that says what happened and what to do:
+
+- the graphics card ran out of memory, or its driver gave it up;
+- Chromium can't draw the UI on the GPU any more, or painted nothing for 10 s after a
+  change of resolution;
+- the window got no frame to draw to for 10 s;
+- the display went away.
+
+If Chromium is stuck in the driver, `bb` waits 5 s for it to shut down, then ends
+without it.
+
+## Other errors
 
 Any other error that ends the start (a game folder whose files won't load) is shown the
 same way, with the game folder `bb` was running and where the log is; so is a crash.

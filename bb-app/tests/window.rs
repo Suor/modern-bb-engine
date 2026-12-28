@@ -1261,6 +1261,27 @@ fn bb_says_what_it_lacks_on_a_gpu_without_vulkan() {
 	assert!(dialog.contains("--error") && dialog.contains(what), "{dialog}");
 }
 
+/// Without a display the player isn't sent to check the game's files.
+#[cfg(target_os = "linux")]
+#[test]
+fn bb_says_there_is_no_display() {
+	let dir = run_dir("no_display");
+	let run = Command::new(bb_binary())
+		.args(["--mute", "--no-steam", "--no-mods", "--logs"])
+		.arg(dir.join("logs"))
+		.env_remove("DISPLAY")
+		.env_remove("WAYLAND_DISPLAY")
+		.env("BB_DATA_DIR", STEAM_DATA_DIR)
+		.env("BB_SAVES_DIR", dir.join("saves"))
+		.output()
+		.expect("run bb");
+	let stderr = String::from_utf8_lossy(&run.stderr);
+	let told = "Battle Brothers couldn't start: there is no display it can open a window on \
+		(neither WAYLAND_DISPLAY nor WAYLAND_SOCKET nor DISPLAY is set). Start it from a desktop session.";
+	assert_eq!(run.status.code(), Some(1), "{stderr}");
+	assert_eq!(stderr.lines().filter(|line| *line == told).count(), 1, "{stderr}");
+}
+
 /// A software GPU (lavapipe) is refused at once with a message, not left to Chromium.
 #[cfg(feature = "ui")]
 #[test]

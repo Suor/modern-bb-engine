@@ -53,10 +53,19 @@ impl UiHost {
 }
 
 impl UiSession {
-	/// An error once the page's process has ended, for the player: what happened, and
-	/// what to do. The game's frames return it ([`step`](Self::step),
-	/// [`step_unparked`](Self::step_unparked), [`run_frames`](Self::run_frames)).
+	/// An error once the page's process has ended, or the page can't be drawn on the GPU
+	/// any more, for the player: what happened, and what to do. The game's frames return it
+	/// ([`step`](Self::step), [`step_unparked`](Self::step_unparked),
+	/// [`run_frames`](Self::run_frames)).
 	pub fn page_alive(&self) -> Result<(), String> {
+		if let Some(why) = self.host().paints_stopped().filter(|_| self.page_painted()) {
+			return Err(format!(
+				"the game's interface stopped working: Chromium can't draw it on the graphics card any more ({why}). \
+				 Start the game again to go on from your last save. If it happens again, close other programs that \
+				 use the graphics card, or update its driver and restart the computer. cef.log, beside log.html, \
+				 has the browser's own account."
+			));
+		}
 		let Some(why) = self.host().page_gone() else { return Ok(()) };
 		// What the page sent last, its end among it, reaches the log before the error.
 		for event in self.host().poll() {

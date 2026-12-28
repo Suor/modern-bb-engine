@@ -13,16 +13,33 @@
 
 #[cfg(not(target_os = "macos"))]
 use std::sync::mpsc;
+use std::sync::atomic::{AtomicBool, Ordering};
 #[cfg(not(target_os = "macos"))]
 use std::thread::JoinHandle;
 
 use cef::args::Args;
 use cef::*;
 
+/// How long CEF may take to shut down: it waits for its threads, and one stuck in a
+/// graphics driver never ends.
+#[cfg(not(target_os = "macos"))]
+const SHUTDOWN: std::time::Duration = std::time::Duration::from_secs(5);
+
+static LEFT_RUNNING: AtomicBool = AtomicBool::new(false);
+
+/// Whether CEF didn't shut down in time and still runs: the process has to end at once
+/// then, without the libraries' own cleanup, which would wait or crash.
+pub fn left_running() -> bool {
+	LEFT_RUNNING.load(Ordering::Relaxed)
+}
+
 /// Where CEF was initialized (see the module notes); dropping it shuts CEF down there.
 pub(super) struct CefThread {
 	#[cfg(not(target_os = "macos"))]
 	stop: Option<mpsc::Sender<()>>,
+	/// Hangs up when the thread is done.
+	#[cfg(not(target_os = "macos"))]
+	done: mpsc::Receiver<()>,
 	#[cfg(not(target_os = "macos"))]
 	thread: Option<JoinHandle<()>>,
 	#[cfg(target_os = "macos")]
@@ -39,9 +56,11 @@ impl CefThread {
 		failed: impl FnOnce() + Send + 'static,
 	) -> Result<CefThread, String> {
 		let (stop, stopped) = mpsc::channel::<()>();
+		let (running, done) = mpsc::channel::<()>();
 		let thread = std::thread::Builder::new()
 			.name("cef-main".into())
 			.spawn(move || {
+				let _running = running;
 				let args = Args::new();
 				let (mut app, settings) = make();
 				if initialize(Some(args.as_main_args()), Some(&settings), Some(&mut app), std::ptr::null_mut()) != 1 {
@@ -54,7 +73,7 @@ impl CefThread {
 				shutdown();
 			})
 			.map_err(|e| format!("CEF's thread: {e}"))?;
-		Ok(CefThread { stop: Some(stop), thread: Some(thread) })
+		Ok(CefThread { stop: Some(stop), done, thread: Some(thread) })
 	}
 
 	/// Start CEF on this thread, CEF's UI thread on macOS.
@@ -78,7 +97,10 @@ impl Drop for CefThread {
 		#[cfg(not(target_os = "macos"))]
 		{
 			drop(self.stop.take());
-			if let Some(thread) = self.thread.take() {
+			if self.done.recv_timeout(SHUTDOWN) == Err(mpsc::RecvTimeoutError::Timeout) {
+				eprintln!("bb-ui: Chromium didn't shut down within {} s", SHUTDOWN.as_secs());
+				LEFT_RUNNING.store(true, Ordering::Relaxed);
+			} else if let Some(thread) = self.thread.take() {
 				let _ = thread.join();
 			}
 		}

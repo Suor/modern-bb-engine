@@ -5,7 +5,7 @@
 
 use std::future::Future;
 use std::pin::pin;
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::task::{Context, Poll, Wake, Waker};
 use std::time::Duration;
 
@@ -15,6 +15,14 @@ use crate::gpu_timing::{self, PassTimer};
 /// texture compression, which the world's water and fog textures can be kept in
 /// (`crate::world_textures`; without it they fall back).
 const OPTIONAL_FEATURES: wgpu::Features = wgpu::Features::TEXTURE_COMPRESSION_BC;
+
+/// What the GPU can't come back from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum GpuFailure {
+	OutOfMemory,
+	/// The driver gave the device up, for the reason it says.
+	Lost(String),
+}
 
 /// The device and queue every renderer object is created on.
 pub struct Gpu {
@@ -34,6 +42,7 @@ pub struct Gpu {
 	/// Held while a surface is configured, and by the other threads that submit (the UI
 	/// page's, see [`Gpu::other_thread_submits`]) while they submit.
 	submits: Arc<Mutex<()>>,
+	failure: Arc<OnceLock<GpuFailure>>,
 }
 
 impl Gpu {
@@ -141,6 +150,7 @@ impl Gpu {
 		let (device, queue) = block_on(adapter.request_device(&descriptor))
 			.map_err(|e| format!("no GPU device: {e}"))?;
 		squirrel_bb::startup::mark("gpu device");
+		let failure = failure_of(&device);
 		let pass_timer = timed.then(|| PassTimer::new(&device, &queue));
 		Ok(Gpu {
 			device,
@@ -151,7 +161,14 @@ impl Gpu {
 			backend: info.backend,
 			surface_adapter: for_surface.then_some(adapter),
 			submits: Arc::default(),
+			failure,
 		})
+	}
+
+	/// The first failure the GPU can't come back from, if it met one: whatever is drawn
+	/// after it is lost.
+	pub fn failure(&self) -> Option<&GpuFailure> {
+		self.failure.get()
 	}
 
 	/// Configure `surface` as `config` says: the error it raised, if it failed (see
@@ -245,6 +262,27 @@ impl Gpu {
 			.map(|_| ())
 			.map_err(|e| e.to_string())
 	}
+}
+
+/// Where `device`'s first failure for good is kept from now on. Any other error nothing
+/// caught panics, as it does by wgpu's default, unless it follows from that failure.
+fn failure_of(device: &wgpu::Device) -> Arc<OnceLock<GpuFailure>> {
+	let failure = Arc::new(OnceLock::new());
+	let lost = failure.clone();
+	device.set_device_lost_callback(move |reason, why| {
+		if reason != wgpu::DeviceLostReason::Destroyed {
+			let _ = lost.set(GpuFailure::Lost(why));
+		}
+	});
+	let kept = failure.clone();
+	device.on_uncaptured_error(Arc::new(move |error| match error {
+		wgpu::Error::OutOfMemory { .. } => {
+			let _ = kept.set(GpuFailure::OutOfMemory);
+		}
+		error if kept.get().is_none() => panic!("wgpu error: {error}"),
+		_ => {}
+	}));
+	failure
 }
 
 /// `gate` locked, poisoned or not (it guards no data).

@@ -83,6 +83,27 @@ impl SurfaceTrouble {
 	}
 }
 
+/// Since when the system has given the window no frame to draw to, though its surface is
+/// configured again each time.
+#[derive(Debug, Default)]
+pub struct NoFrames(Option<Instant>);
+
+impl NoFrames {
+	/// A frame came, or none is due (the window is hidden).
+	pub fn over(&mut self) {
+		self.0 = None;
+	}
+
+	/// The surface was lost or outdated at `now`: the error the game should stop with, if
+	/// it has been for [`GIVE_UP`].
+	pub fn lost(&mut self, now: Instant) -> Option<String> {
+		let since = *self.0.get_or_insert(now);
+		(now.duration_since(since) >= GIVE_UP).then(|| {
+			format!("the game's window could not be drawn to: the system gave no frame for it for {} s", GIVE_UP.as_secs())
+		})
+	}
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;
@@ -99,6 +120,17 @@ mod tests {
 		assert_eq!(done, Outcome::Recovered("the window's surface is configured again, after 2 failed attempts in 40 ms".into()));
 		assert!(trouble.is_none());
 		assert_eq!(SurfaceTrouble::configured(&mut trouble, start), Outcome::Fine);
+	}
+
+	#[test]
+	fn a_window_without_frames_is_given_up_after_a_while() {
+		let start = Instant::now();
+		let mut none = NoFrames::default();
+		assert_eq!(none.lost(start), None);
+		none.over();
+		assert_eq!(none.lost(start + GIVE_UP), None, "counted anew");
+		let error = "the game's window could not be drawn to: the system gave no frame for it for 10 s";
+		assert_eq!(none.lost(start + GIVE_UP * 2), Some(error.to_string()));
 	}
 
 	#[test]

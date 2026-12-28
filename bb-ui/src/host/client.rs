@@ -63,6 +63,9 @@ pub enum Event {
 	FolderChosen(Option<std::path::PathBuf>),
 }
 
+/// How long paints may fail, one after another, before the page counts as not drawn.
+const PAINTS_STOPPED: std::time::Duration = std::time::Duration::from_secs(10);
+
 /// State shared between the CEF threads and the game thread.
 pub(super) struct Shared {
 	pub events: Mutex<mpsc::Sender<Event>>,
@@ -75,6 +78,10 @@ pub(super) struct Shared {
 	pub frame: Mutex<PaintState>,
 	/// Why the last paint that couldn't be taken couldn't.
 	pub paint_error: Mutex<Option<String>>,
+	/// Since when no paint could be taken, while none can.
+	pub paints_failing: Mutex<Option<std::time::Instant>>,
+	/// Whether that has been for [`PAINTS_STOPPED`].
+	pub paints_stopped: std::sync::atomic::AtomicBool,
 	/// Whether Chromium painted the page in memory (`OnPaint`): its GPU compositing
 	/// failed and it fell back to software, which nothing here can show.
 	pub painted_in_memory: std::sync::atomic::AtomicBool,
@@ -176,12 +183,17 @@ wrap_render_handler! {
 			let dirty = damage.rects();
 			let taken = take_paint(&*self.shared.sink, info, width, height, dirty);
 			let damaged = dirty.iter().map(PaintRect::area).sum();
+			let mut failing = self.shared.paints_failing.lock().unwrap_or_else(|e| e.into_inner());
 			match taken {
 				Ok(()) => {
+					*failing = None;
 					self.shared.frame.lock().unwrap_or_else(|e| e.into_inner()).painted(width, height, dirty);
 					self.shared.paint_counters.add(started.elapsed(), damaged);
 				}
 				Err(e) => {
+					if failing.get_or_insert(started).elapsed() >= PAINTS_STOPPED {
+						self.shared.paints_stopped.store(true, std::sync::atomic::Ordering::Relaxed);
+					}
 					if self.shared.paint_counters.failed() <= 3 {
 						eprintln!("bb-ui: a paint of the page couldn't be taken: {e}");
 					}

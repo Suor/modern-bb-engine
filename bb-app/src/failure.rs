@@ -6,6 +6,8 @@
 //!
 //! - A machine that can't run the game: what it lacks, and the minimum requirements
 //!   ([`requirements::explain`]).
+//! - A graphics card or a display that let the game down: what happened and what to do
+//!   ([`requirements::graphics`]).
 //! - Any other error as bb starts: what it was, the game's folder bb was running (its
 //!   files may be damaged: Steam can check them), and where the log is. When the error
 //!   names the archive that didn't open ([`named_archive`]), what to do about that
@@ -51,6 +53,10 @@ pub fn message(error: &str, when: When, data_dir: Option<&Path>, logs: Option<&P
 	if let Some(text) = requirements::explain(error, logs) {
 		return text;
 	}
+	let graphics = requirements::graphics(error);
+	let error = graphics.unwrap_or(error);
+	// The game's files have no part in it.
+	let data_dir = data_dir.filter(|_| graphics.is_none());
 	let mut text = match when {
 		When::Starting => format!("Battle Brothers couldn't start: {error}"),
 		When::Running => format!("Battle Brothers stopped on an error: {error}"),
@@ -274,6 +280,13 @@ mod tests {
 		assert_eq!(text, "Battle Brothers stopped on an error: the surface was lost\n\nDetails: log.html in /logs");
 		assert!(!text.contains("start") && !text.contains("Verify integrity"), "{text}");
 		assert_eq!(title("the surface was lost", When::Running), "Battle Brothers stopped");
+	}
+
+	#[test]
+	fn a_graphics_failure_doesnt_blame_the_games_files() {
+		let error = requirements::graphics_failure("the graphics card ran out of memory");
+		let text = message(&error, When::Starting, Some(Path::new("/games/BB/data")), Some(Path::new("/logs")));
+		assert_eq!(text, "Battle Brothers couldn't start: the graphics card ran out of memory\n\nDetails: log.html in /logs");
 	}
 
 	#[test]

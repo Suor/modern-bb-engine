@@ -26,7 +26,7 @@ use bb_app::memory_snapshot::trigger::{self, Trigger};
 use bb_app::mouse_refresh::MouseRefresh;
 use bb_app::system_cursor::{self, Cursor, Shower};
 use bb_app::steam::SteamStats;
-use bb_app::surface_trouble::{Outcome, SurfaceTrouble};
+use bb_app::surface_trouble::{NoFrames, Outcome, SurfaceTrouble};
 use bb_app::settings::Settings;
 use bb_app::wheel::touchpad::{Scroll, Touch, Touchpad};
 use bb_app::wheel::x11::{Turn, Turns};
@@ -174,6 +174,7 @@ struct Running {
 	/// The surface's configure or present failed, and it hasn't been configured since:
 	/// each frame configures it again instead of drawing (see `bb_app::surface_trouble`).
 	surface_trouble: Option<SurfaceTrouble>,
+	no_frames: NoFrames,
 	/// With `BB_TEST_SURFACE_FAILS=N`, the next N configures ask for an empty surface,
 	/// which wgpu refuses as it refused a player's: the window tests' check that the
 	/// game rides it out.
@@ -458,7 +459,10 @@ impl App {
 		let surface = self
 			.instance
 			.create_surface(window.clone())
-			.map_err(|e| format!("no surface for the window: {e}"))?;
+			.map_err(|e| {
+				html_log::engine(Class::Error, "Renderer", &e.to_string());
+				bb_app::requirements::unsupported("no graphics driver the game can use was found")
+			})?;
 		// Taken down if the start fails from here on (see `Unfinished`).
 		let unfinished = Unfinished(Some((window, surface)));
 		let (window, surface) = unfinished.parts();
@@ -497,7 +501,8 @@ impl App {
 	
 			display: Some(event_loop.owned_display_handle()),
 		};
-		let mut game = Game::start(&gpu, &boot)?;
+		// What fails once the GPU has is its failure's fallout.
+		let mut game = Game::start(&gpu, &boot).map_err(|e| gpu.failure().map_or(e, bb_app::requirements::gpu_failure))?;
 		// The snapshot's signal, once the browser's processes are up (they ignore it).
 		if let Err(e) = trigger::listen_for_signal() {
 			html_log::engine(Class::Warning, "Memory", &format!("SIGUSR1 won't take memory snapshots: {e}"));
@@ -559,6 +564,7 @@ impl App {
 			surface,
 			config,
 			surface_trouble: None,
+			no_frames: NoFrames::default(),
 			failing_configures: std::env::var("BB_TEST_SURFACE_FAILS").ok().and_then(|v| v.parse().ok()).unwrap_or(0),
 			gpu,
 			presenter,
@@ -984,7 +990,7 @@ impl Running {
 		// takes or the game gives up on it.
 		if let Some(trouble) = &self.surface_trouble {
 			if let Some(error) = trouble.given_up(Instant::now()) {
-				return Err(error);
+				return Err(window_failure(&error));
 			}
 			self.configure();
 			if self.surface_trouble.is_some() {
@@ -996,13 +1002,20 @@ impl Running {
 		let acquired = self.surface.get_current_texture();
 		drop(acquire_span);
 		let texture = match acquired {
-			wgpu::CurrentSurfaceTexture::Success(t) | wgpu::CurrentSurfaceTexture::Suboptimal(t) => t,
+			wgpu::CurrentSurfaceTexture::Success(t) | wgpu::CurrentSurfaceTexture::Suboptimal(t) => {
+				self.no_frames.over();
+				t
+			}
 			wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
+				if let Some(error) = self.no_frames.lost(Instant::now()) {
+					return Err(window_failure(&error));
+				}
 				self.configure();
 				self.paced(now, false);
 				return Ok(self.frames);
 			}
 			_ => {
+				self.no_frames.over();
 				self.game.forget_shown();
 				self.paced(now, false);
 				return Ok(self.frames);
@@ -1276,6 +1289,10 @@ impl App {
 				}
 				_ => Ok(None),
 			});
+		let result = match running.gpu.failure() {
+			Some(failure) => Err(bb_app::requirements::gpu_failure(failure)),
+			None => result,
+		};
 		match result {
 			Ok(Some(why)) => self.quit(event_loop, why),
 			Ok(None) => {}
@@ -1376,6 +1393,14 @@ impl ApplicationHandler for App {
 /// A wgpu error on one line (its text lists its causes on lines of their own).
 fn error_text(error: &wgpu::Error) -> String {
 	error.to_string().split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The error a game stops with when its window can't be drawn to.
+fn window_failure(error: &str) -> String {
+	bb_app::requirements::graphics_failure(format!(
+		"{error}. Start the game again to go on from your last save. If it happens again, update the graphics \
+		 driver and restart the computer."
+	))
 }
 
 /// The surface's trouble starting or ending, in log.html and on stderr.

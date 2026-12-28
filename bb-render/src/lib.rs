@@ -58,7 +58,7 @@ mod world_renderer;
 pub mod world_textures;
 
 pub use cursor::{frame_at as cursor_frame_at, frame_index_at as cursor_frame_index_at};
-pub use gpu::Gpu;
+pub use gpu::{Gpu, GpuFailure};
 pub use memory::{PageMemory, RendererMemory, ResidencyDetail, TextureDrawn, TextureMemory};
 pub use usage::AtlasUse;
 pub use present::Presenter;

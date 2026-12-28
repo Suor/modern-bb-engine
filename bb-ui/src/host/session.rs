@@ -152,6 +152,11 @@ impl UiSession {
 		Ok(())
 	}
 
+	/// Whether the page has opened and painted ([`wait_page`](Self::wait_page)).
+	pub(super) fn page_painted(&self) -> bool {
+		self.page_ready.get()
+	}
+
 	/// Boot the scripts to the main menu (config, then `scripts/root_state`). With
 	/// Modern Hooks, the page first loads every mod's JS and then resumes the boot (its
 	/// handshake), so this runs the page for up to 10 s until it has. Then the page runs

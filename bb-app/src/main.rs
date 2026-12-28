@@ -381,7 +381,7 @@ fn main() -> ExitCode {
 			bb_app::stats::spawn_logger(std::time::Duration::from_secs(5));
 		}
 		squirrel_bb::startup::mark("options, logs, steam");
-		let event_loop = EventLoop::new().map_err(|e| e.to_string())?;
+		let event_loop = EventLoop::new().map_err(|e| no_display(&e))?;
 		squirrel_bb::startup::mark("event loop");
 		let display = Box::new(event_loop.owned_display_handle());
 		let instance = wgpu::Instance::new(bb_render::Gpu::platform_backends(
@@ -389,7 +389,11 @@ fn main() -> ExitCode {
 		));
 		squirrel_bb::startup::mark("wgpu instance");
 		let mut app = app::App::new(options, settings, instance, event_loop.create_proxy());
-		event_loop.run_app(&mut app).map_err(|e| e.to_string())?;
+		let ended = event_loop.run_app(&mut app);
+		if app.error.is_none() && let Err(e) = ended {
+			let gone = format!("the display it was on went away ({e}). Start the game again to go on from your last save.");
+			return Err(Failure::Game(bb_app::requirements::graphics_failure(gone), When::Running));
+		}
 		app.error.take().map_or(Ok(Ended::Played), |(e, when)| Err(Failure::Game(e, when)))
 	};
 	let result = run();
@@ -407,10 +411,10 @@ fn main() -> ExitCode {
 	let fail = |title: &str, text: &str| {
 		eprintln!("\n{text}");
 		bb_app::requirements::dialog::show(title, text);
-		ExitCode::FAILURE
+		end(1)
 	};
 	match result {
-		Ok(Ended::Played | Ended::Closed) => ExitCode::SUCCESS,
+		Ok(Ended::Played | Ended::Closed) => end(0),
 		Ok(Ended::Relaunch(extra)) => match bb_app::install::relaunch::relaunch(&extra) {
 			Ok(code) => ExitCode::from(code.clamp(0, 255) as u8),
 			Err(e) => fail(
@@ -428,6 +432,32 @@ fn main() -> ExitCode {
 		}
 		Err(Failure::Refused(e)) => fail(bb_app::failure::title(&e, When::Starting), &e),
 	}
+}
+
+/// End `main` with `code`, or the process at once if the browser couldn't be shut down.
+fn end(code: u8) -> ExitCode {
+	#[cfg(feature = "ui")]
+	if bb_ui::host::left_running() {
+		#[cfg(unix)]
+		// SAFETY: ends the process; everything of ours is written and closed.
+		unsafe {
+			libc::_exit(code.into())
+		};
+		#[cfg(not(unix))]
+		std::process::exit(code.into());
+	}
+	ExitCode::from(code)
+}
+
+/// The error of a start without a display; `error` is winit's, which starts with its own
+/// source's place.
+fn no_display(error: &winit::error::EventLoopError) -> String {
+	let error = error.to_string();
+	let why = error.rsplit_once(".rs:").and_then(|(_, rest)| rest.split_once(": ")).map_or(&*error, |(_, why)| why);
+	bb_app::requirements::graphics_failure(format!(
+		"there is no display it can open a window on ({}). Start it from a desktop session.",
+		why.trim_end_matches('.')
+	))
 }
 
 /// The player's message when another bb plays from the saves in `dir`.

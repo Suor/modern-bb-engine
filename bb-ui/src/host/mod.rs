@@ -105,6 +105,7 @@ use cef::args::Args;
 use cef::*;
 
 use client::Shared;
+pub use cef_thread::left_running;
 pub use client::Event;
 pub use damage::PaintRect;
 pub use fetch::{Fetched, fetch};
@@ -228,6 +229,21 @@ pub fn run_subprocess() -> Option<i32> {
 		std::ptr::null_mut(),
 	))
 }
+
+/// A new size of the page it hasn't painted at yet: a paint always follows one.
+#[derive(Clone, Copy)]
+struct UnpaintedResize {
+	at: Instant,
+	/// The size it's painted at.
+	from: (u32, u32),
+	/// The game's frames since.
+	frames: u32,
+}
+
+/// How long the page may leave a new size unpainted before it counts as not drawn, and the
+/// game's frames that have to pass too: a machine that slept has only the time.
+const UNPAINTED: Duration = Duration::from_secs(10);
+const UNPAINTED_FRAMES: u32 = 100;
 
 /// The font a generic family names: one of Windows' defaults (on macOS its
 /// [`system_fonts`] variant).
@@ -355,6 +371,7 @@ pub struct UiHost {
 	notes: RefCell<Vec<String>>,
 	/// Why the page's renderer process ended, once it has ([`page_gone`]).
 	gone: RefCell<Option<String>>,
+	unpainted_resize: Cell<Option<UnpaintedResize>>,
 	/// The calls into the waiting page that timed out, their results still to come,
 	/// oldest first ([`late_results`]).
 	overdue: RefCell<Vec<late_results::Late>>,
@@ -417,6 +434,8 @@ impl UiHost {
 			memory,
 			frame: Mutex::new(Default::default()),
 			paint_error: Mutex::new(None),
+			paints_failing: Mutex::new(None),
+			paints_stopped: Default::default(),
 			painted_in_memory: Default::default(),
 			size: Mutex::new((config.width as i32, config.height as i32)),
 			scale: Mutex::new(1.0),
@@ -490,6 +509,7 @@ impl UiHost {
 			late_park_noted: Cell::new(false),
 			notes: RefCell::new(Vec::new()),
 			gone: RefCell::new(None),
+			unpainted_resize: Cell::new(None),
 			overdue: RefCell::new(Vec::new()),
 			next_request: Cell::new(1),
 			pointer: Cell::new(None),
@@ -954,6 +974,10 @@ impl UiHost {
 	/// scale factor here).
 	pub fn resize(&self, width: i32, height: i32, scale: f64) {
 		self.rest.wake();
+		let pixels = |css: i32| (f64::from(css) * scale).round() as i64;
+		let same = |painted: u32, css: i32| (i64::from(painted) - pixels(css)).abs() <= 1;
+		let resized = self.painted_size().filter(|&(w, h)| !same(w, width) || !same(h, height));
+		self.unpainted_resize.set(resized.map(|from| UnpaintedResize { at: Instant::now(), from, frames: 0 }));
 		*self.shared.size.lock().unwrap_or_else(|e| e.into_inner()) = (width, height);
 		let rescaled = {
 			let mut current = self.shared.scale.lock().unwrap_or_else(|e| e.into_inner());
@@ -1181,6 +1205,21 @@ impl UiHost {
 		self.shared.painted_in_memory.load(std::sync::atomic::Ordering::Relaxed)
 	}
 
+	/// Why the page isn't drawn any more, if it isn't: Chromium paints it in memory, none
+	/// of its paints could be taken for a while, or none came at its new size.
+	pub(super) fn paints_stopped(&self) -> Option<String> {
+		if self.painted_in_memory() || self.shared.paints_stopped.load(std::sync::atomic::Ordering::Relaxed) {
+			return Some(self.paint_error().unwrap_or_default());
+		}
+		let resized = self.unpainted_resize.get()?;
+		if self.painted_size() != Some(resized.from) {
+			self.unpainted_resize.set(None);
+			return None;
+		}
+		let waited = resized.at.elapsed() >= UNPAINTED && resized.frames >= UNPAINTED_FRAMES;
+		waited.then(|| "it painted nothing after a change of resolution".to_string())
+	}
+
 	/// Why the last paint the page's sink couldn't take couldn't, if one couldn't.
 	pub fn paint_error(&self) -> Option<String> {
 		self.shared.paint_error.lock().unwrap_or_else(|e| e.into_inner()).clone()
@@ -1190,6 +1229,9 @@ impl UiHost {
 	/// now (and paints what changed by the next game frame). Nothing to do on Chromium's
 	/// clock.
 	pub fn begin_frame(&self) {
+		if let Some(resized) = self.unpainted_resize.get() {
+			self.unpainted_resize.set(Some(UnpaintedResize { frames: resized.frames + 1, ..resized }));
+		}
 		// A resting page has nothing to make a frame of (and couldn't: it's parked).
 		if !self.frame_clock.external() || self.rest.resting() {
 			return;
