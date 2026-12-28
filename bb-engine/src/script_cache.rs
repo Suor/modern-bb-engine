@@ -7,17 +7,25 @@
 //!   deleted wholesale.
 //! - **Entries:** one file per entry, named by a hash of its [`CacheKey`] and read only
 //!   when that script loads. Scripts that never load cost nothing.
+//! - **A start's entries** are kept in one more file, read at once ([`boot_pack`]), for a
+//!   host that asks for it ([`ScriptCache::begin_boot`]).
 //! - **Validation:** each file starts with a header carrying the full key and a payload
 //!   checksum. A missing, corrupt, truncated or colliding file is a miss, and the caller
 //!   takes the normal path. Writes go to a temporary file that is renamed into place, so
 //!   a reader never sees a partial file.
 //! - **Failures:** filesystem errors are never fatal. The cache is an optimisation.
 
+mod boot_pack;
+
+use std::cell::RefCell;
 use std::ffi::OsString;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::thread::JoinHandle;
+
+use boot_pack::BootPack;
 
 /// Bump to invalidate every cache generation (e.g. when the file format changes).
 /// 2: compiled sources are named `<path>.nut`, as the original names them.
@@ -93,6 +101,8 @@ fn engine_fingerprint() -> u64 {
 /// An on-disk cache of script bytecode (see the module docs).
 pub struct ScriptCache {
 	dir: PathBuf,
+	/// While a start goes on that asked for it ([`Self::begin_boot`]).
+	boot: RefCell<Option<BootPack>>,
 }
 
 impl ScriptCache {
@@ -102,6 +112,7 @@ impl ScriptCache {
 			dir: root
 				.as_ref()
 				.join(format!("v{:016x}", engine_fingerprint())),
+			boot: RefCell::new(None),
 		}
 	}
 
@@ -122,43 +133,86 @@ impl ScriptCache {
 		&self.dir
 	}
 
-	fn file_for(&self, key: &[u8]) -> PathBuf {
-		self.dir.join(format!("{:016x}.bin", fnv1a(key)))
+	/// A start begins: read the entries the last one used at once, and note this one's
+	/// until [`end_boot`](Self::end_boot). For the game, whose mods seldom change between
+	/// starts: hosts with a set of mods for each run would write the pack each time.
+	pub fn begin_boot(&self) {
+		*self.boot.borrow_mut() = Some(BootPack::open(self.dir.join("boot.pack")));
+	}
+
+	/// The start is over. The thread that writes its entries down, if it used any the last
+	/// one didn't.
+	pub fn end_boot(&self) -> Option<JoinHandle<()>> {
+		let dir = self.dir.clone();
+		self.boot.take()?.finish(move |name| entry_file(&dir, name))
 	}
 
 	/// The cached bytes for `key`, or `None` on a miss (including a corrupt file).
 	pub fn get(&self, key: &CacheKey) -> Option<Vec<u8>> {
 		let key = key.encode();
-		let mut data = fs::read(self.file_for(&key)).ok()?;
+		let name = fnv1a(&key);
+		let mut boot = self.boot.borrow_mut();
+		if let Some(boot) = &mut *boot
+			&& let Some(bytes) = boot.get(name).and_then(|data| Some(data[parse_header(data, &key)?..].to_vec()))
+		{
+			boot.note(name, true);
+			return Some(bytes);
+		}
+		let mut data = fs::read(entry_file(&self.dir, name)).ok()?;
 		let payload_start = parse_header(&data, &key)?;
+		if let Some(boot) = &mut *boot {
+			boot.note(name, false);
+		}
 		Some(data.split_off(payload_start))
 	}
 
 	/// Store `bytes` under `key`. Errors are ignored: the next load is just a miss.
 	pub fn put(&self, key: &CacheKey, bytes: &[u8]) {
 		let key = key.encode();
-		let _ = self.write(&key, bytes);
+		let name = fnv1a(&key);
+		if self.write(name, &key, bytes).is_ok()
+			&& let Some(boot) = &mut *self.boot.borrow_mut()
+		{
+			boot.note(name, false);
+		}
 	}
 
-	fn write(&self, key: &[u8], bytes: &[u8]) -> std::io::Result<()> {
+	fn write(&self, name: u64, key: &[u8], bytes: &[u8]) -> std::io::Result<()> {
 		fs::create_dir_all(&self.dir)?;
-		// Unique per process and write, so concurrent writers never share a temp file.
-		static WRITES: AtomicU64 = AtomicU64::new(0);
-		let n = WRITES.fetch_add(1, Ordering::Relaxed);
-		let tmp = self.dir.join(format!(".tmp-{}-{n}", std::process::id()));
-		let mut file = fs::File::create(&tmp)?;
-		file.write_all(MAGIC)?;
-		file.write_all(&FORMAT_VERSION.to_le_bytes())?;
-		file.write_all(&(key.len() as u32).to_le_bytes())?;
-		file.write_all(key)?;
-		file.write_all(&(bytes.len() as u64).to_le_bytes())?;
-		file.write_all(&checksum(bytes).to_le_bytes())?;
-		file.write_all(bytes)?;
-		drop(file);
-		fs::rename(&tmp, self.file_for(key)).inspect_err(|_| {
-			let _ = fs::remove_file(&tmp);
-		})
+		write_whole(
+			&entry_file(&self.dir, name),
+			&[
+				MAGIC,
+				&FORMAT_VERSION.to_le_bytes(),
+				&(key.len() as u32).to_le_bytes(),
+				key,
+				&(bytes.len() as u64).to_le_bytes(),
+				&checksum(bytes).to_le_bytes(),
+				bytes,
+			],
+		)
 	}
+}
+
+/// The file of the entry `name` in the cache's `dir`.
+fn entry_file(dir: &Path, name: u64) -> PathBuf {
+	dir.join(format!("{name:016x}.bin"))
+}
+
+/// Write `file` of `parts` under a temporary name beside it, then rename it into place.
+fn write_whole(file: &Path, parts: &[&[u8]]) -> std::io::Result<()> {
+	// Unique per process and write, so concurrent writers never share a temp file.
+	static WRITES: AtomicU64 = AtomicU64::new(0);
+	let n = WRITES.fetch_add(1, Ordering::Relaxed);
+	let tmp = file.with_file_name(format!(".tmp-{}-{n}", std::process::id()));
+	let mut out = fs::File::create(&tmp)?;
+	for part in parts {
+		out.write_all(part)?;
+	}
+	drop(out);
+	fs::rename(&tmp, file).inspect_err(|_| {
+		let _ = fs::remove_file(&tmp);
+	})
 }
 
 /// Where the cache is rooted: where `setting` (`BB_SCRIPT_CACHE`) says, else in the
@@ -266,6 +320,59 @@ mod tests {
 		] {
 			std::fs::write(&file, damaged).unwrap();
 			assert_eq!(cache.get(&key("a.cnut", 1)), None);
+		}
+		let _ = std::fs::remove_dir_all(cache.dir().parent().unwrap());
+	}
+
+	/// A start that gets `entries`, and whether it wrote the pack.
+	fn boot(cache: &ScriptCache, entries: &[(&str, u32, Option<&[u8]>)]) -> bool {
+		cache.begin_boot();
+		for (entry, crc32, expected) in entries {
+			assert_eq!(cache.get(&key(entry, *crc32)).as_deref(), *expected);
+		}
+		let writing = cache.end_boot();
+		let wrote = writing.is_some();
+		writing.into_iter().for_each(|thread| thread.join().unwrap());
+		wrote
+	}
+
+	#[test]
+	fn a_start_finds_the_last_ones_entries_in_the_pack() {
+		let cache = temp_cache("pack");
+		cache.put(&key("a.cnut", 1), b"abc");
+		cache.put(&key("b.cnut", 1), b"");
+		let (a, b): (&[u8], &[u8]) = (b"abc", b"");
+		assert!(boot(&cache, &[("a.cnut", 1, Some(a)), ("b.cnut", 1, Some(b)), ("c.cnut", 1, None)]));
+		assert!(!boot(&cache, &[("a.cnut", 1, Some(a)), ("b.cnut", 1, Some(b))]));
+		for entry in std::fs::read_dir(cache.dir()).unwrap().map(|f| f.unwrap().path()) {
+			if entry.extension().unwrap() == "bin" {
+				std::fs::remove_file(entry).unwrap();
+			}
+		}
+		assert!(!boot(&cache, &[("a.cnut", 1, Some(a)), ("b.cnut", 1, Some(b)), ("a.cnut", 2, None)]));
+		cache.put(&key("d.cnut", 1), b"new");
+		assert!(boot(&cache, &[("a.cnut", 1, Some(a)), ("d.cnut", 1, Some(b"new"))]));
+		assert!(!boot(&cache, &[("d.cnut", 1, Some(b"new")), ("a.cnut", 1, Some(a)), ("b.cnut", 1, None)]));
+		let _ = std::fs::remove_dir_all(cache.dir().parent().unwrap());
+	}
+
+	#[test]
+	fn a_damaged_pack_gives_way_to_the_entries_files() {
+		let cache = temp_cache("damaged-pack");
+		cache.put(&key("a.cnut", 1), b"abc");
+		cache.put(&key("b.cnut", 1), b"xyz");
+		let entries: [(&str, u32, Option<&[u8]>); 2] = [("a.cnut", 1, Some(b"abc")), ("b.cnut", 1, Some(b"xyz"))];
+		assert!(boot(&cache, &entries));
+		let pack = cache.dir().join("boot.pack");
+		let good = std::fs::read(&pack).unwrap();
+		let mut flipped = good.clone();
+		*flipped.last_mut().unwrap() ^= 1;
+		let mut long = good.clone();
+		long[8..16].fill(0xff);
+		for damaged in [flipped, long, good[..good.len() - 1].to_vec(), good[..20].to_vec(), Vec::new()] {
+			std::fs::write(&pack, damaged).unwrap();
+			assert!(boot(&cache, &entries));
+			assert_eq!(std::fs::read(&pack).unwrap(), good, "written anew");
 		}
 		let _ = std::fs::remove_dir_all(cache.dir().parent().unwrap());
 	}

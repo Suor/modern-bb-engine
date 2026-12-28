@@ -100,6 +100,11 @@ impl DatScriptSource {
 		self
 	}
 
+	/// The scripts' cache, if any.
+	pub fn cache(&self) -> Option<&ScriptCache> {
+		self.cache.as_ref()
+	}
+
 	/// Where the file `name` (with its extension) resolves: the data folder, then the
 	/// archives from the last.
 	fn locate(&self, archives: &[DatArchive], name: &str) -> Option<Place> {

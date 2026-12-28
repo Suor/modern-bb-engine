@@ -200,6 +200,11 @@ impl<S: ScriptSource + 'static> ModuleSystem<S> {
 		}
 	}
 
+	/// Run `f` over the scripts' source.
+	pub(crate) fn with_source<R>(&self, f: impl FnOnce(&S) -> R) -> R {
+		f(&self.state.borrow().source)
+	}
+
 	/// Build class levels as lazy clones (the default) or as plain ones (see `class.rs`,
 	/// "Lazy levels"): the scripts see the same either way, which the tests compare.
 	/// Set it before any class loads.

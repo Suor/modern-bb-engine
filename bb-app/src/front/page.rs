@@ -68,6 +68,7 @@ impl Front {
 		};
 		// The page opens and loads while the scripts' preload runs (`boot_menu`).
 		let mut session = Box::new(UiSession::open(boot.data_dir, config, Echo::Problems).map_err(crate::requirements::page_error)?);
+		session.engine().with_source(|source| source.cache().map(|cache| cache.begin_boot()));
 		let last_frame = super::tales::register(&mut session, gpu);
 		// Before the scripts boot to the menu.
 		boot.store.attach(session.engine());
@@ -93,6 +94,7 @@ impl Front {
 			super::play_on_device(session.engine(), boot.data_dir, boot.mods);
 		}
 		session.boot_menu().map_err(crate::requirements::page_error)?;
+		session.engine().with_source(|source| source.cache().and_then(|cache| cache.end_boot()));
 		// The page is up, and with it the browser's network stack: the request goes out
 		// as the menu shows.
 		if let Some(update) = &mut update {

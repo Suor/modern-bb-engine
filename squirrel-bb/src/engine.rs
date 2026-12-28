@@ -107,6 +107,11 @@ impl<S: ScriptSource + 'static> Engine<S> {
 		Self::with_config(source, &NativeConfig::default())
 	}
 
+	/// Run `f` over the source the scripts load from.
+	pub fn with_source<R>(&self, f: impl FnOnce(&S) -> R) -> R {
+		self.modules.with_source(f)
+	}
+
 	/// Build an engine over `source`, installing the stateless natives from `config`
 	/// and all four stateful services. Stack size is the BB-typical 64K.
 	pub fn with_config(source: S, config: &NativeConfig) -> Self {
