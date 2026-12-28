@@ -282,6 +282,7 @@ dependencies = [
  "wgpu",
  "windows",
  "winit",
+ "x11rb",
  "zip",
 ]
 

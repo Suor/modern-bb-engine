@@ -286,6 +286,40 @@ fn bb_starts_at_the_main_menu_for_a_player() {
 	assert!(run.stderr.contains(expected), "{expected}:\n{}", run.stderr);
 }
 
+/// With an NVIDIA GPU driving the display, the page is drawn on it: alone in the machine,
+/// or beside another GPU on X11. The other GPUs are hidden from `bb` for the former.
+#[cfg(all(feature = "ui", target_os = "linux"))]
+#[test]
+fn bb_draws_its_ui_on_an_nvidia_gpu() {
+	let nodes = || std::fs::read_dir("/sys/class/drm").into_iter().flatten().flatten().map(|n| n.path());
+	let Some(gpu) = nodes().find_map(|node| {
+		let driver = std::fs::read_link(node.join("device/driver")).ok()?;
+		(node.to_string_lossy().contains("renderD") && driver.ends_with("nvidia")).then(|| node.join("device").canonicalize().unwrap())
+	}) else {
+		eprintln!("no NVIDIA GPU here: nothing to test");
+		return;
+	};
+	let mut alone: Vec<OsString> = ["bwrap", "--dev-bind", "/", "/", "--tmpfs", "/dev/dri", "--tmpfs", "/sys/class/drm"].map(OsString::from).into();
+	for node in nodes().filter(|node| node.join("device").canonicalize().is_ok_and(|d| d == gpu)) {
+		let device = Path::new("/dev/dri").join(node.file_name().unwrap());
+		alone.extend(["--dev-bind".into(), device.clone().into(), device.into()]);
+		alone.extend(["--symlink".into(), node.canonicalize().unwrap().into(), node.into()]);
+	}
+	let x11 = [("WAYLAND_DISPLAY", "")];
+	for (name, wrap, env) in [("nvidia_wayland", &alone[..], &[][..]), ("nvidia_x11", &alone, &x11), ("nvidia_beside_x11", &[], &x11)] {
+		let dir = run_dir(name);
+		let shot = dir.join("shot.png");
+		let mut command = wrap.to_vec();
+		command.push(bb_binary().into());
+		command.extend(["--mute", "--no-steam", "--no-mods", "--logs"].map(OsString::from));
+		command.extend([dir.join("logs").into(), "--settings".into(), dir.join("settings.cfg").into()]);
+		command.extend(["--shot".into(), "40".into(), shot.clone().into()]);
+		let Some(run) = run_in_gamescope(&dir, (1280, 720), Some(60), &command, env) else { return };
+		assert_saves_in(&dir, &run);
+		assert_eq!((run.status.as_str(), shot.exists()), ("0", true), "{name}\n{}", run.stderr);
+	}
+}
+
 /// The window's teardown once crashed in libwayland under gamescope's Vulkan layer,
 /// after the surface drawn to it was destroyed (see `Running::close`).
 #[test]

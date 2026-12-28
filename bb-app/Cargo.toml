@@ -13,7 +13,7 @@ path = "src/main.rs"
 # The game's real UI: its page in the browser host (bb-ui with CEF), drawn over the
 # frame and taking the player's input. Off by default, like bb-ui's `cef`: it downloads
 # and links a CEF distribution, which the workspace's tests don't need.
-ui = ["dep:bb-ui", "bb-ui/cef", "dep:cef-dll-sys"]
+ui = ["dep:bb-ui", "bb-ui/cef", "dep:cef-dll-sys", "dep:x11rb"]
 
 [dependencies]
 bb-assets = { path = "../bb-assets" }
@@ -55,6 +55,10 @@ smithay-clipboard = "=0.7.2"
 libc = "0.2.186"
 wayland-client = { version = "0.31.15", features = ["system"] }
 wayland-protocols = { version = "0.32.13", features = ["client", "staging"] }
+
+# Linux: the GPU the X server gives Chromium (`egl_vendor`); the version winit brings.
+[target.'cfg(target_os = "linux")'.dependencies]
+x11rb = { version = "0.13.2", default-features = false, features = ["dri3"], optional = true }
 
 # Windows: the player's Documents folder from the shell's known folders, for the
 # original's savegames folder (`saves::documents`), the process's console, job and
