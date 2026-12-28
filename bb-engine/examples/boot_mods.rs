@@ -12,12 +12,13 @@
 //!   named like an installed mod replaces it. `BOOT_MODS_ONLY` doesn't filter them.
 //! - `BOOT_MODS_SCRIPT=probe.nut` runs a script once the menu is up (e.g. a probe
 //!   written for the original, to compare).
+//! - `BOOT_MODS_PROFILE=REPORT.md` profiles the boot's scripts by function, file and mod.
 //! - `BOOT_MODS_CAMPAIGN=1` then starts a new campaign through the menus (as the smoke
 //!   test does) and lets the world run unpaused for 10 s.
 
 use std::path::PathBuf;
 
-use bb_engine::{harness, tactical_player};
+use bb_engine::{harness, script_profile, tactical_player};
 
 fn main() {
 	let dir = PathBuf::from(std::env::args().nth(1).unwrap_or_else(|| harness::STEAM_DATA_DIR.to_string()));
@@ -43,10 +44,22 @@ fn main() {
 	}
 	let mut archives = harness::data_archives(&dir).expect("list the data archives");
 	archives.extend(mods);
+	let owners = script_profile::Owners::of(&archives);
 	let mut engine = harness::open_mounted(&dir, archives, |_| {}).expect("open install");
 	engine.vm_mut().install_standard_error_handlers();
 	let start = std::time::Instant::now();
-	match harness::boot_menu(&engine) {
+	let boot = || harness::boot_menu(&engine);
+	let booted = match std::env::var_os("BOOT_MODS_PROFILE") {
+		Some(out) => {
+			let mut profiler = squirrel::ScriptProfiler::new();
+			let booted = engine.vm().profiled(&mut profiler, boot);
+			let report = script_profile::report("boot", "", &profiler.profile(), &owners, 60);
+			std::fs::write(out, report).expect("write BOOT_MODS_PROFILE");
+			booted
+		}
+		None => boot(),
+	};
+	match booted {
 		Ok(()) => println!("✅ menu booted in {:?}", start.elapsed()),
 		Err(e) => println!("❌ boot failed after {:?}: {e}", start.elapsed()),
 	}
