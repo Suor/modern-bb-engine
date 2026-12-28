@@ -273,6 +273,7 @@ impl<S: ScriptSource + 'static> ModuleSystem<S> {
 					.is_some_and(|t| is_kind_of(&state, t, name))
 			});
 		}
+		vm.install_debug_hook_filter();
 		crate::io_table::install(vm, &self.state);
 		crate::modern_engine::install(vm, &self.state);
 	}

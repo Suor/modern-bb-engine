@@ -8,6 +8,7 @@
 
 mod bytecode;
 mod call_stack;
+mod debug_hook;
 mod interrupt;
 pub(crate) mod closing;
 mod print;
