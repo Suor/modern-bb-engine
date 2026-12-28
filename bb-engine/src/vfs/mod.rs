@@ -221,6 +221,11 @@ impl DatArchive {
 		self.index.len() == 0
 	}
 
+	/// The path of the `i`th entry, in the directory's order.
+	pub(crate) fn name_at(&self, i: usize) -> &str {
+		self.index.name_at(i)
+	}
+
 	/// Every entry path in the archive.
 	pub fn names(&self) -> Vec<String> {
 		self.index.names().map(str::to_owned).collect()

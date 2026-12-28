@@ -65,6 +65,11 @@ impl Index {
 		self.entries.len()
 	}
 
+	/// The `i`th name, in the directory's order.
+	pub(super) fn name_at(&self, i: usize) -> &str {
+		self.name(&self.entries[i])
+	}
+
 	/// Every name, in the directory's order.
 	pub(super) fn names(&self) -> impl Iterator<Item = &str> {
 		self.entries.iter().map(|e| self.name(e))

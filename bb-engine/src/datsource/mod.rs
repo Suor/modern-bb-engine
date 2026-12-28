@@ -15,6 +15,8 @@
 //! With a [`ScriptCache`], a `.cnut`'s transcoded bytecode is kept on disk, keyed on
 //! the archive entry (path, CRC32, size), so a warm start skips decrypt + transcode.
 
+mod merged;
+
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -27,6 +29,7 @@ use crate::script_cache::{CacheKey, ScriptCache};
 use crate::transcode::transcode_cnut;
 use crate::unreadable;
 use crate::vfs::DatArchive;
+use merged::Merged;
 
 /// Whether a script's `.nut`, last modified at `nut` (Unix seconds), is loaded over its
 /// `.cnut`, last modified at `cnut`: only when it is newer (probed 2026-11-01: equal
@@ -49,6 +52,8 @@ pub struct DatScriptSource {
 	// needs `&mut` (it seeks). The module system never holds a borrow across the
 	// VM calls that would re-enter, so this is single-threaded and conflict-free.
 	archives: RefCell<Vec<DatArchive>>,
+	/// The archives' files, by name.
+	merged: Merged,
 	cache: Option<ScriptCache>,
 	mounts: Mounts,
 }
@@ -64,6 +69,7 @@ impl DatScriptSource {
 			archives.push(DatArchive::open(path)?);
 		}
 		Ok(DatScriptSource {
+			merged: Merged::new(&archives),
 			archives: RefCell::new(archives),
 			cache: None,
 			mounts: Mounts::default(),
@@ -81,7 +87,8 @@ impl DatScriptSource {
 		&self.mounts
 	}
 
-	/// Run `f` over the opened archives, in load order (e.g. to load the brushes).
+	/// Run `f` over the opened archives, in load order (e.g. to load the brushes). It
+	/// only reads them: they stay the ones opened.
 	pub fn with_archives<R>(&self, f: impl FnOnce(&mut [DatArchive]) -> R) -> R {
 		f(&mut self.archives.borrow_mut())
 	}
@@ -99,7 +106,7 @@ impl DatScriptSource {
 		self.mounts
 			.find(name)
 			.map(Place::Dir)
-			.or_else(|| archives.iter().rposition(|a| a.contains(name)).map(Place::Archive))
+			.or_else(|| self.merged.archive_of(archives, name).map(Place::Archive))
 	}
 
 	/// When the file `name` at `place` was last modified, as Unix seconds.
@@ -271,13 +278,9 @@ impl ScriptSource for DatScriptSource {
 		// script as both .nut and .cnut, the hex masks `.0`–`.3`, a path in several
 		// archives or mounts).
 		let mut paths = BTreeSet::new();
-		for archive in archives.iter() {
-			for name in archive.names() {
-				// `dir` ends in '/', so this matches at a segment boundary.
-				if name.starts_with(&dir) && !name.ends_with('/') {
-					paths.insert(without_extension(&name).to_string());
-				}
-			}
+		// `dir` ends in '/', so this matches at a segment boundary.
+		for name in self.merged.under(&archives, &dir).filter(|n| !n.ends_with('/')) {
+			paths.insert(without_extension(name).to_string());
 		}
 		for name in self.mounts.files_under(&dir) {
 			paths.insert(without_extension(&name).to_string());
