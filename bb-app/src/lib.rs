@@ -23,6 +23,8 @@ pub mod log_records;
 pub mod logs;
 pub mod memory_snapshot;
 pub mod mouse_refresh;
+#[cfg(target_os = "linux")]
+pub mod native_crash;
 pub mod pacing;
 pub mod platform;
 pub mod point_modes;

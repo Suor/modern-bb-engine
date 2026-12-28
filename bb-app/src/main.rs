@@ -279,6 +279,10 @@ fn main() -> ExitCode {
 	// `bb_app::memory_snapshot::trigger`): the game's listens once it runs.
 	bb_app::memory_snapshot::trigger::ignore_signal();
 	bb_app::platform::allow_tracing_if_asked();
+	#[cfg(target_os = "linux")]
+	if let Some(code) = bb_app::native_crash::tell() {
+		return code;
+	}
 	// The browser host re-runs this binary for its child processes.
 	#[cfg(feature = "ui")]
 	if let Some(code) = bb_ui::host::run_subprocess() {
@@ -315,6 +319,8 @@ fn main() -> ExitCode {
 			}
 		}
 		bb_app::failure::show_panics(logs.as_ref().and_then(bb_app::logs::Logs::dir).map(Path::to_path_buf));
+		#[cfg(target_os = "linux")]
+		bb_app::native_crash::report_crashes(logs.as_ref().and_then(bb_app::logs::Logs::dir));
 		#[cfg(windows)]
 		{
 			bb_app::win_process::crash::report_crashes(logs.as_ref().and_then(bb_app::logs::Logs::dir).map(Path::to_path_buf));

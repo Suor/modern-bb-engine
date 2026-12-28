@@ -64,6 +64,8 @@ impl Front {
 				None => crate::clipboard::SystemClipboard::new(),
 			}),
 			sink: Some(super::gpu_page::sink(page.clone())),
+			#[cfg(target_os = "linux")]
+			on_start: Some(crate::native_crash::listen),
 			..HostConfig::default()
 		};
 		// The page opens and loads while the scripts' preload runs (`boot_menu`).

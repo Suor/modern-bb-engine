@@ -48,11 +48,12 @@ pub(super) struct CefThread {
 
 impl CefThread {
 	/// Start CEF on a thread of its own: `app` and `settings` are made there (CEF's
-	/// objects stay on the thread that made them), then `initialize`. `failed` runs
-	/// there if CEF couldn't start.
+	/// objects stay on the thread that made them), then `initialize`. `started` runs
+	/// there after it, `failed` if CEF couldn't start.
 	#[cfg(not(target_os = "macos"))]
 	pub fn spawn(
 		make: impl FnOnce() -> (App, Settings) + Send + 'static,
+		started: Option<fn()>,
 		failed: impl FnOnce() + Send + 'static,
 	) -> Result<CefThread, String> {
 		let (stop, stopped) = mpsc::channel::<()>();
@@ -67,6 +68,9 @@ impl CefThread {
 					failed();
 					return;
 				}
+				if let Some(started) = started {
+					started();
+				}
 				squirrel_bb::startup::mark("cef started");
 				// Until the host is dropped (or gone).
 				let _ = stopped.recv();
@@ -80,12 +84,16 @@ impl CefThread {
 	#[cfg(target_os = "macos")]
 	pub fn spawn(
 		make: impl FnOnce() -> (App, Settings) + Send + 'static,
+		started: Option<fn()>,
 		_failed: impl FnOnce() + Send + 'static,
 	) -> Result<CefThread, String> {
 		let args = Args::new();
 		let (mut app, settings) = make();
 		if initialize(Some(args.as_main_args()), Some(&settings), Some(&mut app), std::ptr::null_mut()) != 1 {
 			return Err("CEF failed to initialize (see its cef.log)".into());
+		}
+		if let Some(started) = started {
+			started();
 		}
 		squirrel_bb::startup::mark("cef started");
 		Ok(CefThread { _args: args })

@@ -1261,6 +1261,38 @@ fn bb_says_what_it_lacks_on_a_gpu_without_vulkan() {
 	assert!(dialog.contains("--error") && dialog.contains(what), "{dialog}");
 }
 
+/// A machine without a Vulkan driver, and one whose Chromium crashes in native code (it
+/// finds no EGL): the player reads what is wrong in the message box and in log.html, and
+/// no process is left.
+#[cfg(all(feature = "ui", target_os = "linux"))]
+#[test]
+fn bb_tells_of_a_missing_driver_and_of_a_native_crash() {
+	let crash = "Battle Brothers crashed: a failure in native code (SIGTRAP, the program stopped itself), on the thread";
+	let missing = "Battle Brothers can't start on this computer: no graphics driver the game can use was found";
+	for (name, driver, status, told) in [
+		("no_driver", "VK_DRIVER_FILES", "1", missing),
+		("native_crash", "__EGL_VENDOR_LIBRARY_FILENAMES", "133", crash),
+	] {
+		let dir = run_dir(name);
+		let path = fake_tool(&dir, "zenity", "");
+		let shown = dir.join("bin").join("zenity.args");
+		let settings = dir.join("settings.cfg");
+		// The box of a crash comes after bb's end: its display waits for it.
+		let script = "\"$@\"; ended=$?; for i in $(seq 100); do [ -s \"$BB_TEST_SHOWN\" ] && break; sleep 0.1; done; exit $ended";
+		let mut command: Vec<OsString> = ["sh", "-c", script, "sh"].map(OsString::from).into();
+		command.push(bb_binary().into());
+		command.extend(["--mute", "--no-steam", "--no-mods", "--logs"].map(OsString::from));
+		command.extend([dir.join("logs").into(), "--settings".into(), settings.into()]);
+		let env = [("PATH", path.as_str()), ("BB_ERROR_DIALOG", "1"), (driver, "/none"), ("BB_TEST_SHOWN", shown.to_str().unwrap())];
+		let Some(run) = run_in_gamescope(&dir, (1280, 720), None, &command, &env) else { return };
+		assert_eq!(run.status, status, "{name}\n{}", run.stderr);
+		let dialog = std::fs::read_to_string(&shown).expect("the message box was shown");
+		assert_eq!(dialog.matches(told).count(), 1, "{dialog}");
+		let html = std::fs::read_to_string(dir.join("logs").join("log.html")).expect("log.html");
+		assert_eq!(html.matches("A critical error occured").count(), 1, "{html}");
+	}
+}
+
 /// Without a display the player isn't sent to check the game's files.
 #[cfg(target_os = "linux")]
 #[test]

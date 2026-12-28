@@ -223,7 +223,9 @@ The game ends with a message that says what happened and what to do:
 - Chromium can't draw the UI on the GPU any more, or painted nothing for 10 s after a
   change of resolution;
 - the window got no frame to draw to for 10 s;
-- the display went away.
+- the display went away;
+- a crash in native code, a driver's or Chromium's. On Linux the message box and the
+  line in `log.html` are another `bb`'s (`bb_app::native_crash`), once the game is gone.
 
 If Chromium is stuck in the driver, `bb` waits 5 s for it to shut down, then ends
 without it.

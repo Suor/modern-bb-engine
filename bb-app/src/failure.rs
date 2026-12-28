@@ -196,11 +196,17 @@ pub fn catch<R>(f: impl FnOnce() -> R) -> Result<R, String> {
 	})
 }
 
+static SHOWN: AtomicBool = AtomicBool::new(false);
+
+/// Whether the player has been told of a crash of this process ([`show_crash`]).
+pub fn crash_shown() -> bool {
+	SHOWN.load(Ordering::Relaxed)
+}
+
 /// Tell the player bb crashed (`what` went wrong; `logs`: the log's folder), in the
-/// message box, once in the process: a panic, or a native crash on Windows
-/// (`win_process::crash`); a second crash while the first one's box is up adds none.
+/// message box, once in the process: a panic, or a native crash (`native_crash`,
+/// `win_process::crash`); a second crash while the first one's box is up adds none.
 pub fn show_crash(what: &str, logs: Option<&Path>) {
-	static SHOWN: AtomicBool = AtomicBool::new(false);
 	if SHOWN.swap(true, Ordering::Relaxed) {
 		return;
 	}

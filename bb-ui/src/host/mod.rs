@@ -306,6 +306,9 @@ pub struct HostConfig {
 	/// The display connection Chromium paints through; `None`: this process's
 	/// ([`Display::from_env`]).
 	pub display: Option<Display>,
+	/// Called once CEF has started, on its thread: it has put the process's signal
+	/// handlers back to the system's by then.
+	pub on_start: Option<fn()>,
 	/// Windows: the window (its `HWND`) the page's dialogs belong to, so the folder
 	/// dialog ([`UiHost::choose_folder`]) opens attached to it, never behind it. CEF
 	/// owns a windowless page's dialogs by the parent it was created with
@@ -340,6 +343,7 @@ impl Default for HostConfig {
 			clipboard: Arc::new(MemoryClipboard::default()),
 			sink: None,
 			display: None,
+			on_start: None,
 			parent_window: None,
 			headless: false,
 		}
@@ -497,7 +501,7 @@ impl UiHost {
 		};
 		let failing = shared.clone();
 		let failed = move || failing.send(Event::OpenFailed(CEF_FAILED.into()));
-		let cef = cef_thread::CefThread::spawn(make, failed)?;
+		let cef = cef_thread::CefThread::spawn(make, config.on_start, failed)?;
 		Ok(UiHost {
 			shared,
 			events,
