@@ -109,6 +109,22 @@
 		e.preventDefault();
 	}, true);
 
+	// A slider sends `change` with every `input` as it's dragged (probed with real mouse
+	// input, 2026-12-28): the numbers beside vanilla's and MSU's follow the drag by it.
+	// Chromium sends one on the release only, dropped here as told already.
+	var told = {};
+	window.addEventListener('input', function (e) {
+		if (e.target.type === 'range') {
+			told = { slider: e.target, value: e.target.value };
+			e.target.dispatchEvent(new Event('change', { bubbles: true }));
+		}
+	});
+	window.addEventListener('change', function (e) {
+		if (e.isTrusted && e.target === told.slider && e.target.value === told.value) {
+			e.stopImmediatePropagation();
+		}
+	}, true);
+
 	// The keys Coherent's table has no code for (the function keys) came to the page as
 	// keyCode -1 (probed). The host sends -1 too, which Chromium keeps as 16 bits. On
 	// macOS Chromium takes the code from the Mac key instead, and the host gives those

@@ -269,6 +269,7 @@ fn boots_to_the_main_menu_and_opens_new_campaign(data_dir: &Path) -> Result<(), 
 	right_clicks_reach_the_page(&session)?;
 	modifiers_reach_the_pages_mouse_events(&session)?;
 	images_dont_drag_away_clicks(&session)?;
+	a_dragged_slider_changes_as_it_goes(&session)?;
 	keys_come_to_the_page_from_the_frames(&session)?;
 	page_tasks_run_between_scripts(&session)?;
 	a_busy_page_holds_the_scripts_not_the_frames(&session)?;
@@ -1725,6 +1726,41 @@ fn images_dont_drag_away_clicks(session: &UiSession) -> Result<(), String> {
 	ensure(
 		seen.as_str() == Some("click"),
 		format!("a press moved over an image button came to the page as {}", seen.to_text()),
+	)
+}
+
+/// A dragged slider sends `change` with every `input` and none on its release, as the
+/// original's (probed 2026-12-28).
+fn a_dragged_slider_changes_as_it_goes(session: &UiSession) -> Result<(), String> {
+	session.eval(
+		"(function () {
+			var slider = $('<input id=\"bbSlider\" type=\"range\" min=\"0\" max=\"100\" value=\"0\">')
+				.css({ position: 'fixed', left: 40, top: 40, width: 300, height: 40, margin: 0, zIndex: 100000 })
+				.appendTo(document.body);
+			window.__bbSlider = [];
+			['input', 'change', 'mouseup'].forEach(function (type) {
+				slider[0].addEventListener(type, function () { window.__bbSlider.push(type); });
+			});
+			return true;
+		})()",
+	)?;
+	session.run_frames(0.2)?;
+	let host = session.host();
+	host.mouse_move(50, 60);
+	host.mouse_button(50, 60, MouseButton::Left, true);
+	for x in [120, 200] {
+		host.mouse_move(x, 60);
+		session.run_frames(0.1)?;
+	}
+	host.mouse_button(200, 60, MouseButton::Left, false);
+	session.run_frames(0.3)?;
+	let seen = session.eval("$('#bbSlider').remove(); window.__bbSlider.join(' ')")?;
+	let seen = seen.as_str().unwrap_or("");
+	let told: Vec<&str> = seen.split(' ').collect();
+	let (release, drag) = told.split_last().ok_or("no events")?;
+	ensure(
+		*release == "mouseup" && drag.len() >= 4 && drag.chunks(2).all(|e| e == ["input", "change"]),
+		format!("the page saw the slider dragged as {seen:?}"),
 	)
 }
 
