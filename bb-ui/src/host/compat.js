@@ -26,6 +26,7 @@
 	// thumb, only a white square where two meet (probed,
 	// `bb-ui/probes/native_scroll_bars.js`). A pseudo-element can't go in `:where()`: a
 	// page's `.x::-webkit-scrollbar` still outweighs this one.
+	// In quirks mode a `td` never floats, a `th` does (probed, `bb-ui/probes/table_cells.js`).
 	var BUTTONS = 'button, input[type=button], input[type=submit], input[type=reset]';
 	var BUILT_IN_CSS =
 		':where(:not(fieldset)) { min-width: 0; min-height: 0; }\n' +
@@ -44,6 +45,7 @@
 		':where(input[type=range]) { width: 200px; margin: 18px 0; padding: 0; border: 0; ' +
 		'color: #909090; }\n' +
 		':where(:root) { font-synthesis-weight: none; font-synthesis-style: none; font-kerning: none; }\n' +
+		'td { float: none !important; }\n' +
 		':where(:focus-visible) { outline: none; }\n';
 
 	// The UI scale. Coherent zooms the page: it lays out at the screen size divided by the

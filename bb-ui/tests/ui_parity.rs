@@ -24,7 +24,8 @@
 //!     `follows_the_originals_flex_shrink` for `probes/flex_shrink.js`;
 //!   * `follows_the_originals_scroll_bars`: likewise for `probes/native_scroll_bars.js`
 //!     (the browser's own scroll bars, a text area's font and padding) and
-//!     `follows_the_originals_form_controls` for `probes/form_controls.js`.
+//!     `follows_the_originals_form_controls` for `probes/form_controls.js`,
+//!     `follows_the_originals_table_cells` for `probes/table_cells.js`.
 //!
 //! Skips if there is no Steam install.
 //!
@@ -54,6 +55,7 @@ const HEIGHT_PROBE: &str = include_str!("../probes/percent_heights.js");
 const SHRINK_PROBE: &str = include_str!("../probes/flex_shrink.js");
 const BARS_PROBE: &str = include_str!("../probes/native_scroll_bars.js");
 const CONTROLS_PROBE: &str = include_str!("../probes/form_controls.js");
+const CELLS_PROBE: &str = include_str!("../probes/table_cells.js");
 const FAMILIES_PROBE: &str = include_str!("../probes/font_families.js");
 const TILES_PROBE: &str = include_str!("../probes/background_tiles.js");
 
@@ -407,6 +409,35 @@ fn follows_the_originals_form_controls(session: &UiSession) -> Result<(), String
 	compare_answers(&ours, "form_controls", &["controls"], CONTROLS_EXCEPTIONS)
 }
 
+/// The answers of `table_cells.js` that we don't reproduce: a `td` stays a cell and a `table` a
+/// table whatever `display` they are given, except `none`, which no style sheet can tell; an
+/// inline cell's size differs.
+const CELLS_EXCEPTIONS: &[&str] = &[
+	"cells.table block",
+	"cells.table inline",
+	"cells.table inlineBlock",
+	"cells.table floatBlock",
+	"cells.table inline block",
+	"cells.table inline inline",
+	"cells.table inline inlineBlock",
+	"cells.table inline floatBlock",
+	"cells.td block",
+	"cells.td inline",
+	"cells.td inlineBlock",
+	"cells.td floatBlock",
+	"cells.td inline block",
+	"cells.td inline inline",
+	"cells.td inline inlineBlock",
+	"cells.td inline floatBlock",
+	"cells.th inline",
+	"cells.th inline inline",
+];
+
+fn follows_the_originals_table_cells(session: &UiSession) -> Result<(), String> {
+	let ours = later_answers(session, CELLS_PROBE)?;
+	compare_answers(&ours, "table_cells", &["cells"], CELLS_EXCEPTIONS)
+}
+
 /// The answers of `centring_rules.js` that we don't reproduce: under a zoom, old WebKit
 /// first cuts every zoomed length down to whole screen pixels (a 3px inset is 4 at 1.5,
 /// a 91px box 113 at 1.25) and centres in what is left; Chromium keeps the fractions.
@@ -475,7 +506,7 @@ fn main() -> ExitCode {
 }
 
 fn run_main() -> ExitCode {
-	let checks: [(&str, Check); 14] = [
+	let checks: [(&str, Check); 15] = [
 		(
 			"draws_tiled_backgrounds_as_the_original",
 			draws_tiled_backgrounds_as_the_original,
@@ -520,6 +551,10 @@ fn run_main() -> ExitCode {
 		(
 			"follows_the_originals_form_controls",
 			follows_the_originals_form_controls,
+		),
+		(
+			"follows_the_originals_table_cells",
+			follows_the_originals_table_cells,
 		),
 		(
 			"follows_the_originals_font_families",
