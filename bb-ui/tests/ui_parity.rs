@@ -409,29 +409,10 @@ fn follows_the_originals_form_controls(session: &UiSession) -> Result<(), String
 	compare_answers(&ours, "form_controls", &["controls"], CONTROLS_EXCEPTIONS)
 }
 
-/// The answers of `table_cells.js` that we don't reproduce: a `td` stays a cell and a `table` a
-/// table whatever `display` they are given, except `none`, which no style sheet can tell; an
-/// inline cell's size differs.
-const CELLS_EXCEPTIONS: &[&str] = &[
-	"cells.table block",
-	"cells.table inline",
-	"cells.table inlineBlock",
-	"cells.table floatBlock",
-	"cells.table inline block",
-	"cells.table inline inline",
-	"cells.table inline inlineBlock",
-	"cells.table inline floatBlock",
-	"cells.td block",
-	"cells.td inline",
-	"cells.td inlineBlock",
-	"cells.td floatBlock",
-	"cells.td inline block",
-	"cells.td inline inline",
-	"cells.td inline inlineBlock",
-	"cells.td inline floatBlock",
-	"cells.th inline",
-	"cells.th inline inline",
-];
+/// The answers of `table_cells.js` that we don't reproduce: an inline `th` differs in size, a flex
+/// one is `-webkit-flex` there.
+const CELLS_EXCEPTIONS: &[&str] =
+	&["cells.th inline", "cells.th inline inline", "cells.th flex", "cells.th inline flex"];
 
 fn follows_the_originals_table_cells(session: &UiSession) -> Result<(), String> {
 	let ours = later_answers(session, CELLS_PROBE)?;

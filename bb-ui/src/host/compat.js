@@ -27,6 +27,13 @@
 	// `bb-ui/probes/native_scroll_bars.js`). A pseudo-element can't go in `:where()`: a
 	// page's `.x::-webkit-scrollbar` still outweighs this one.
 	// In quirks mode a `td` never floats, a `th` does (probed, `bb-ui/probes/table_cells.js`).
+	// Nor does a `display` make it or a `table` anything else, but for `none`: here those set
+	// inline, those of style sheets are in `keepTables`.
+	function inlineDisplay(tag, begins, display) {
+		return ':where(' + tag + '[style*="display: ' + begins + '"], ' + tag + '[style*="display:' + begins + '"])' +
+			':where(:not([style*="display: none"], [style*="display:none"])) ' +
+			'{ display: ' + display + ' !important; }\n';
+	}
 	var BUTTONS = 'button, input[type=button], input[type=submit], input[type=reset]';
 	var BUILT_IN_CSS =
 		':where(:not(fieldset)) { min-width: 0; min-height: 0; }\n' +
@@ -46,6 +53,8 @@
 		'color: #909090; }\n' +
 		':where(:root) { font-synthesis-weight: none; font-synthesis-style: none; font-kerning: none; }\n' +
 		'td { float: none !important; }\n' +
+		inlineDisplay('td', '', 'table-cell') + inlineDisplay('table', '', 'table') +
+		inlineDisplay('table', 'inline', 'inline-table') +
 		':where(:focus-visible) { outline: none; }\n';
 
 	// The UI scale. Coherent zooms the page: it lays out at the screen size divided by the
@@ -257,6 +266,19 @@
 		}
 	}
 
+	// Old WebKit keeps a table a table and a `td` a cell whatever `display` they are given, but
+	// for `none` (probed, `bb-ui/probes/table_cells.js`).
+	function keepTables(rule) {
+		var display = rule.style.display;
+		if (display === '' || display === 'none') {
+			return;
+		}
+		var end = (rule.style.getPropertyPriority('display') ? ' !important' : '') + '; }';
+		var table = /^inline/.test(display) ? 'inline-table' : 'table';
+		rule.insertRule('&:where(table) { display: ' + table + end, 0);
+		rule.insertRule('&:where(td) { display: table-cell' + end, 0);
+	}
+
 	function wholePixelPercentages(style) {
 		for (var i = 0; i < BOX_PROPERTIES.length; i++) {
 			var property = BOX_PROPERTIES[i];
@@ -354,6 +376,7 @@
 				centreLikeCss21(rule.style);
 				centreAcrossLikeOldWebKit(rule.style);
 				keepTablePercentages(rule);
+				keepTables(rule);
 				wholePixelPercentages(rule.style);
 				bordersUnderImages(rule.style);
 				lighterBlurredShadows(rule.style);
