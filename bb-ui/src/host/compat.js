@@ -7,10 +7,10 @@
 	'use strict';
 
 	// Coherent's built-in styles for form controls, where they differ from Chromium's:
-	// controls don't get Chromium's 13.33px system font; checkboxes and radio buttons use
-	// 16px Times New Roman with no margin; range sliders keep the page's font, with
-	// `margin: 18px 0` and old WebKit's grey. `:where()` keeps these at zero specificity,
-	// below every page or mod rule, as built-in styles are.
+	// text and number inputs, buttons, lists and text areas are grey boxes with 14px
+	// sans-serif, inputs of any other type or none keep the page's font, all take the page's
+	// weight and slant (probed, `bb-ui/probes/form_controls.js`). `:where()` keeps these at
+	// zero specificity, below every page or mod rule, as built-in styles are.
 	// Coherent also never fakes a bold or an italic face: text asked to be bold or italic
 	// in a family that has only a regular face (the game's fonts each have one: the
 	// resource numbers are bold, dialog subtitles italic) draws in that face as it is,
@@ -23,16 +23,26 @@
 	// A flex item shrinks below its content (probed, `bb-ui/probes/flex_shrink.js`):
 	// `min-width` and `min-height` start at 0, not at Chromium's `auto`.
 	// The browser's own scroll bars are 10 screen pixels wide and show no track and no
-	// thumb, only a white square where two meet, and a text area has its own font and
-	// padding (probed, `bb-ui/probes/native_scroll_bars.js`). A pseudo-element can't go in
-	// `:where()`: a page's `.x::-webkit-scrollbar` still outweighs this one.
+	// thumb, only a white square where two meet (probed,
+	// `bb-ui/probes/native_scroll_bars.js`). A pseudo-element can't go in `:where()`: a
+	// page's `.x::-webkit-scrollbar` still outweighs this one.
+	var BUTTONS = 'button, input[type=button], input[type=submit], input[type=reset]';
 	var BUILT_IN_CSS =
 		':where(:not(fieldset)) { min-width: 0; min-height: 0; }\n' +
-		':where(input, select, button) { font: inherit; }\n' +
-		':where(textarea) { font: 14px sans-serif; padding: 3px 6px; }\n' +
+		':where(input, button, select, textarea) { font: inherit; line-height: normal; }\n' +
+		':where(input) { padding: 1px; border: 2px inset #000; }\n' +
+		':where(input[type=text], input[type=number], ' + BUTTONS + ', select, textarea) ' +
+		'{ font-family: sans-serif; font-size: 14px; padding: 3px 6px; ' +
+		'border: 1px solid #a4a4a4; background-color: #d3d3d3; }\n' +
+		':where(' + BUTTONS + ') { padding: 3px 10px; }\n' +
+		':where(select) { width: 16px; height: 16px; padding: 0; border: 0; }\n' +
+		':where(select[size]:not([size="1"]), select[multiple]) ' +
+		'{ width: auto; height: auto; padding: 3px 6px; border: 1px inset #808080; }\n' +
 		'::-webkit-scrollbar { width: calc(10px / var(--bb-zoom)); height: calc(10px / var(--bb-zoom)); }\n' +
-		':where(input[type=checkbox], input[type=radio]) { margin: 0; font: 16px "Times New Roman"; }\n' +
-		':where(input[type=range]) { margin: 18px 0; color: #909090; }\n' +
+		':where(input[type=checkbox], input[type=radio]) { width: 16px; height: 16px; margin: 0; ' +
+		'padding: 0; background-color: #d3d3d3; font-size: 16px; }\n' +
+		':where(input[type=range]) { width: 200px; margin: 18px 0; padding: 0; border: 0; ' +
+		'color: #909090; }\n' +
 		':where(:root) { font-synthesis-weight: none; font-synthesis-style: none; font-kerning: none; }\n' +
 		':where(:focus-visible) { outline: none; }\n';
 

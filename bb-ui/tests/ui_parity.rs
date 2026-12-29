@@ -23,7 +23,8 @@
 //!     `probes/percent_heights.js` (percentages through flex boxes) and
 //!     `follows_the_originals_flex_shrink` for `probes/flex_shrink.js`;
 //!   * `follows_the_originals_scroll_bars`: likewise for `probes/native_scroll_bars.js`
-//!     (the browser's own scroll bars, a text area's font and padding).
+//!     (the browser's own scroll bars, a text area's font and padding) and
+//!     `follows_the_originals_form_controls` for `probes/form_controls.js`.
 //!
 //! Skips if there is no Steam install.
 //!
@@ -52,6 +53,7 @@ const COLUMN_PROBE: &str = include_str!("../probes/column_widths.js");
 const HEIGHT_PROBE: &str = include_str!("../probes/percent_heights.js");
 const SHRINK_PROBE: &str = include_str!("../probes/flex_shrink.js");
 const BARS_PROBE: &str = include_str!("../probes/native_scroll_bars.js");
+const CONTROLS_PROBE: &str = include_str!("../probes/form_controls.js");
 const FAMILIES_PROBE: &str = include_str!("../probes/font_families.js");
 const TILES_PROBE: &str = include_str!("../probes/background_tiles.js");
 
@@ -394,6 +396,17 @@ fn follows_the_originals_scroll_bars(session: &UiSession) -> Result<(), String> 
 	compare_answers(&ours, "native_scroll_bars", &["bars"], &[])
 }
 
+/// The answers of `form_controls.js` that we don't reproduce: Chromium draws check boxes and
+/// radio buttons itself and reports no border. Sizes aren't compared: without a width set they
+/// come from the font's metrics, a few pixels off.
+const CONTROLS_EXCEPTIONS: &[&str] =
+	&["controls.plain checkbox", "controls.plain radio", "controls.styled checkbox", "controls.styled radio"];
+
+fn follows_the_originals_form_controls(session: &UiSession) -> Result<(), String> {
+	let ours = later_answers(session, CONTROLS_PROBE)?;
+	compare_answers(&ours, "form_controls", &["controls"], CONTROLS_EXCEPTIONS)
+}
+
 /// The answers of `centring_rules.js` that we don't reproduce: under a zoom, old WebKit
 /// first cuts every zoomed length down to whole screen pixels (a 3px inset is 4 at 1.5,
 /// a 91px box 113 at 1.25) and centres in what is left; Chromium keeps the fractions.
@@ -462,7 +475,7 @@ fn main() -> ExitCode {
 }
 
 fn run_main() -> ExitCode {
-	let checks: [(&str, Check); 13] = [
+	let checks: [(&str, Check); 14] = [
 		(
 			"draws_tiled_backgrounds_as_the_original",
 			draws_tiled_backgrounds_as_the_original,
@@ -503,6 +516,10 @@ fn run_main() -> ExitCode {
 		(
 			"follows_the_originals_scroll_bars",
 			follows_the_originals_scroll_bars,
+		),
+		(
+			"follows_the_originals_form_controls",
+			follows_the_originals_form_controls,
 		),
 		(
 			"follows_the_originals_font_families",
