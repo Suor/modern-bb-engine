@@ -268,6 +268,7 @@ fn boots_to_the_main_menu_and_opens_new_campaign(data_dir: &Path) -> Result<(), 
 	velocity_lets_its_measuring_elements_go(&session)?;
 	right_clicks_reach_the_page(&session)?;
 	modifiers_reach_the_pages_mouse_events(&session)?;
+	a_press_in_place_moves_nothing(&session)?;
 	images_dont_drag_away_clicks(&session)?;
 	a_dragged_slider_changes_as_it_goes(&session)?;
 	keys_come_to_the_page_from_the_frames(&session)?;
@@ -1688,6 +1689,35 @@ fn modifiers_reach_the_pages_mouse_events(session: &UiSession) -> Result<(), Str
 			&& moves.first() == Some(&"mousemove:c")
 			&& moves.last() == Some(&"mousemove:"),
 		format!("the page saw the modifiers as {seen:?}"),
+	)
+}
+
+/// A button pressed or released where the mouse already is comes with no `mousemove`, as in the
+/// original (probed 2026-12-29): jquery's drags start by any, so a right click in a shop along
+/// with a held left button dragged an item already sold.
+fn a_press_in_place_moves_nothing(session: &UiSession) -> Result<(), String> {
+	session.eval(
+		"window.__bbPress = [];
+		['mousemove', 'mousedown', 'mouseup'].forEach(function (type) {
+			document.addEventListener(type, function (e) { window.__bbPress.push(e.type + e.which); }, true);
+		});
+		true",
+	)?;
+	let host = session.host();
+	host.mouse_move(9, 9);
+	for (button, down) in [
+		(MouseButton::Left, true),
+		(MouseButton::Right, true),
+		(MouseButton::Right, false),
+		(MouseButton::Left, false),
+	] {
+		host.mouse_button(9, 9, button, down);
+		session.run_frames(0.1)?;
+	}
+	let seen = session.eval("window.__bbPress.join(' ')")?;
+	ensure(
+		seen.as_str() == Some("mousemove0 mousedown1 mousedown3 mouseup3 mouseup1"),
+		format!("the page saw presses in place as {}", seen.to_text()),
 	)
 }
 

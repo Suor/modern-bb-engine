@@ -1079,7 +1079,7 @@ impl UiHost {
 		let Some(host) = self.browser_host() else {
 			return;
 		};
-		self.pointer.set(Some((x, y)));
+		let moved = self.pointer.replace(Some((x, y))) != Some((x, y));
 		let count = self.update_clicks(|c| {
 			c.moved((x, y));
 			if down {
@@ -1095,7 +1095,7 @@ impl UiHost {
 			self.held.get() & !flag
 		};
 		// The event itself carries the button while it goes down and until it is up.
-		live_input::button(&host, x, y, button, down, self.mouse_flags() | flag, count);
+		live_input::button(&host, x, y, button, down, self.mouse_flags() | flag, count, moved);
 		self.held.set(held);
 	}
 

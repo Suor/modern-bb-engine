@@ -53,7 +53,8 @@ impl MouseButton {
 }
 
 /// `button` went down or up at `(x, y)`, with `held` (`EVENTFLAG_*` bits) on the event,
-/// as the `count`th click of a run (2 for a double click).
+/// as the `count`th click of a run (2 for a double click). The page gets a move first if the
+/// mouse wasn't there (`moved`), and only then, as the original's: jquery's drags start by any.
 pub(super) fn button(
 	host: &BrowserHost,
 	x: i32,
@@ -62,13 +63,16 @@ pub(super) fn button(
 	down: bool,
 	held: u32,
 	count: i32,
+	moved: bool,
 ) {
 	let event = MouseEvent {
 		x,
 		y,
 		modifiers: held,
 	};
-	host.send_mouse_move_event(Some(&event), 0);
+	if moved {
+		host.send_mouse_move_event(Some(&event), 0);
+	}
 	host.send_mouse_click_event(Some(&event), button.cef(), i32::from(!down), count);
 }
 
