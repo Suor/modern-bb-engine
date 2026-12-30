@@ -123,3 +123,14 @@ world, which is shown already: its `onShow` doesn't run. From the main menu it d
 from the main menu and not from a running campaign. The player's view is such a thing: a load
 sets its radius to 1 (`campaign/load_player_view`), which hides everyone until the company's
 next update.
+
+## W7. An entity killed while the navigator carries it crashes the game
+
+A unit killed in flight, with `Tactical.getNavigator()` still moving it, takes the game down with
+an access violation in `Tactical.update()` some frames later. Probed 2026-12-30 in plain vanilla:
+a thug killed right after `teleport` crashes it, the same blow once he has landed doesn't.
+
+**bb:** the flight ends as the unit dies, the battle goes on.
+
+**Who does it:** scripts that hurt a unit right after moving it. Ask
+`Tactical.getNavigator().isTravelling(entity)` first, as vanilla's skills do.
