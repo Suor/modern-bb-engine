@@ -177,6 +177,8 @@ struct UnitRecord {
 	is_actor: bool,
 	/// `die()` ran: gone from the battle (`getEntityByID` no longer finds it).
 	dead: bool,
+	/// Its `onFinish` ran: neither the map nor a roster held it (see `placement::finish`).
+	finished: bool,
 	/// `setRenderCallbackEnabled`: its `onRender` runs when it is drawn (see `render`).
 	render_callback: bool,
 	/// Named sprites, in the order they were added (their layering).
@@ -248,6 +250,16 @@ impl TacticalMachine {
 	fn record_mut(&mut self, identity: i64) -> Option<&mut UnitRecord> {
 		let i = *self.by_identity.get(&identity)?;
 		Some(&mut self.units[i])
+	}
+
+	/// The objects' identities of the units the rosters hold.
+	fn rostered(&self) -> std::collections::HashSet<i64> {
+		self.rosters.values().flatten().map(SqStrongRef::identity).collect()
+	}
+
+	fn is_rostered(&self, idx: usize) -> bool {
+		let id = self.owner(idx);
+		self.rosters.values().flatten().any(|e| e.identity() == id)
 	}
 
 	/// Unit `idx` as the owner of sprites: its object's identity (one key for all its
@@ -347,6 +359,7 @@ fn create_unit(
 			tile: None,
 			is_actor,
 			dead: false,
+			finished: false,
 			render_callback: false,
 			sprites: super::sprite_slots::Slots::default(),
 			colors_stored: false,
@@ -584,12 +597,12 @@ fn build_roster_class(
 			if let Some(v) = m.rosters.get_mut(&r.id) {
 				v.retain(|e| e.identity() != id);
 			}
-			Ok(())
+			drop(m);
+			placement::out_of_roster(&m_remove, vm, &[unit])
 		})
-		.method("clear", move |r: &mut RosterData| {
-			if let Some(v) = m_clear.borrow_mut().rosters.get_mut(&r.id) {
-				v.clear();
-			}
+		.method("clear", move |r: &mut RosterData, vm: &SQVM| -> Result<(), String> {
+			let units = m_clear.borrow_mut().rosters.get_mut(&r.id).map(std::mem::take).unwrap_or_default();
+			placement::out_of_roster(&m_clear, vm, &units)
 		})
 		.build(vm)
 }
@@ -630,8 +643,7 @@ impl Units {
 
 	/// Call `listener` with a unit's identity when it leaves the battle: it dies
 	/// (`die()`, `tile.removeObject()`) or a script takes it off the map
-	/// (`removeFromMap()`). Not when a move lifts it off its tile, and not for the units
-	/// `Tactical.clearScene()` takes off.
+	/// (`removeFromMap()`). Not when a move lifts it off its tile.
 	pub fn on_leave(&self, listener: impl Fn(&SQVM, i64) + 'static) {
 		self.0.borrow_mut().on_leave = Some(Rc::new(listener));
 	}
@@ -1187,32 +1199,20 @@ impl TacticalEntities {
 		};
 		let delete_roster = {
 			let m = self.machine.clone();
-			vm.make_closure(move |RosterId(id): RosterId| {
-				m.borrow_mut().rosters.remove(&RosterKey::of_id(id));
+			vm.make_closure(move |vm: &SQVM, RosterId(id): RosterId| -> Result<(), String> {
+				let units = m.borrow_mut().rosters.remove(&RosterKey::of_id(id)).unwrap_or_default();
+				placement::out_of_roster(&m, vm, &units)
 			})
 		};
 
-		// Tactical.getEntityByID(id): a unit that still exists, i.e. is in a roster (a
-		// unit removed from every roster is gone, so e.g. a dead employer's contract
-		// becomes invalid).
+		// Tactical.getEntityByID(id): a unit that still exists, i.e. the map or a roster holds
+		// it (one let go is gone, so e.g. a dead employer's contract becomes invalid).
 		let get_entity_by_id = {
 			let m = self.machine.clone();
 			// Vanilla's found-loot tooltip asks for the entity of a null id: none.
 			vm.make_closure(move |EntityId(id): EntityId| -> Option<SqStrongRef> {
 				let id = id?;
-				let machine = m.borrow();
-				let unit = machine.units.iter().find(|u| u.id == id && !u.dead)?;
-				// On the battle map (spawned or added): the scene knows it.
-				if unit.tile.is_some() {
-					return Some(unit.entity.clone());
-				}
-				let identity = unit.entity.identity();
-				machine
-					.rosters
-					.values()
-					.flatten()
-					.find(|e| e.identity() == identity)
-					.cloned()
+				m.borrow().units.iter().find(|u| u.id == id && !u.dead).map(|u| u.entity.clone())
 			})
 		};
 		// Tactical.addEntityToMap(entity, x, y) and the spawnEntity overloads (semantics

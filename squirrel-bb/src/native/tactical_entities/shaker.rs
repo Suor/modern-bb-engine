@@ -394,7 +394,7 @@ pub(super) fn install(m: &Machine, vm: &mut SQVM) {
 			// Then every unit is off the map, and the ones no roster holds are let go (see
 			// `placement`).
 			super::placement::unplace_all(&m);
-			super::placement::release_unrostered(&m);
+			super::placement::release_unrostered(&m, vm)?;
 			Ok(())
 		})
 	};

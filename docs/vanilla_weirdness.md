@@ -134,3 +134,27 @@ a thug killed right after `teleport` crashes it, the same blow once he has lande
 
 **Who does it:** scripts that hurt a unit right after moving it. Ask
 `Tactical.getNavigator().isTravelling(entity)` first, as vanilla's skills do.
+
+## W8. A unit neither the map nor a roster holds is finished for good
+
+A tactical unit lives while the map or a roster holds it. As the last of them lets it go its
+`onFinish` runs, `isAlive()` is false, `getSprite()` gives null and `Tactical.getEntityByID` doesn't
+find it. Placing it on the map again doesn't bring it back (probed 2026-12-30, `campaign/gone_units`).
+
+**bb:** the same.
+
+**Who does it:** scripts that go on with a unit after its death or its leaving the roster, as an
+`onUpdateInjuryLayer` run by `setHitpoints` on a dead one: `getSprite("body").setBrush` raises.
+
+## W9. A location beaten off the screen stays until the camera sees it
+
+`fadeAndDie` lets an entity die 500 ms later, in its next think or as it is drawn. Locations don't
+think, so one off the screen stays in the world, dead by its script (`isAlive()` is false) and still
+holding its tile, till the camera comes. Probed 2026-12-30: with the company at 0,0 in 1280x720 a
+camp 1080 px aside stayed for as long as the probe ran, parties at any distance were gone soon after
+the world was unpaused.
+
+**bb:** any location dies in 500 ms, seen or not.
+
+**Who does it:** scripts that wait for a `WeakTableRef` of a location to become null. Ask
+`isAlive()` too.

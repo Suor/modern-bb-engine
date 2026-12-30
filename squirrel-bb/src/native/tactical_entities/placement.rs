@@ -79,17 +79,25 @@ pub(super) fn unplace_all(m: &Machine) {
 	}
 }
 
-/// `Tactical.clearScene()`'s other share: the records of the units no roster holds (the
-/// battle's enemies, its dead, its map objects) go, with their script objects, sprites
-/// and labels; the rosters' (the company, guests, the towns' recruits) stay. Without it
-/// every battle left ~50 records alive until a load or a quit to the menu. Call with
+/// `Tactical.clearScene()`'s other share: the units no roster holds (the battle's enemies,
+/// its dead, its map objects) are finished and their records go, with their script objects,
+/// sprites and labels; the rosters' (the company, guests, the towns' recruits) stay. Without
+/// it every battle left ~50 records alive until a load or a quit to the menu. Call with
 /// no shake running (`shaker::clear` ends them).
-pub(super) fn release_unrostered(m: &Machine) {
+pub(super) fn release_unrostered(m: &Machine, vm: &SQVM) -> Result<(), String> {
+	let gone: Vec<usize> = {
+		let machine = m.borrow();
+		let rostered = machine.rostered();
+		(0..machine.units.len()).filter(|&i| !rostered.contains(&machine.owner(i))).collect()
+	};
+	for idx in gone {
+		finish(m, vm, idx)?;
+	}
 	let mut machine = m.borrow_mut();
-	let rostered: std::collections::HashSet<i64> = machine.rosters.values().flatten().map(SqStrongRef::identity).collect();
+	let rostered = machine.rostered();
 	let keep: Vec<bool> = machine.units.iter().map(|r| rostered.contains(&r.entity.identity())).collect();
 	if keep.iter().all(|&k| k) {
-		return;
+		return Ok(());
 	}
 	let mut new_index = vec![usize::MAX; keep.len()];
 	let mut next = 0;
@@ -108,21 +116,71 @@ pub(super) fn release_unrostered(m: &Machine) {
 		i += 1;
 		keep[i - 1]
 	});
+	Ok(())
 }
 
 /// `entity.removeFromMap()`: run its `onRemovedFromMap` while still placed (it reads
-/// its tile to lift its zones), then take it off. A no-op when not placed.
+/// its tile to lift its zones), then take it off; one no roster holds is finished. A no-op
+/// when not placed.
 pub(super) fn remove_from_map(m: &Machine, vm: &SQVM, idx: usize) -> Result<(), String> {
-	let (placed, entity) = {
+	let (placed, finished, entity) = {
 		let machine = m.borrow();
-		(machine.units[idx].tile.is_some(), machine.units[idx].entity.clone())
+		let unit = &machine.units[idx];
+		(unit.tile.is_some(), unit.finished, unit.entity.clone())
 	};
 	if !placed {
 		return Ok(());
 	}
-	ignore_missing(entity.call_method(vm, "onRemovedFromMap", ()))?;
+	if !finished {
+		ignore_missing(entity.call_method(vm, "onRemovedFromMap", ()))?;
+		if !m.borrow().is_rostered(idx) {
+			return finish(m, vm, idx);
+		}
+	}
 	unplace(m, idx);
 	left(m, vm, &entity);
+	Ok(())
+}
+
+/// The end of a unit neither the map nor a roster holds any more (probed 2026-12-30,
+/// `campaign/gone_units`): its `onFinish` runs with it still where it was, then it is off
+/// the map, unknown by its id and without sprites (one a script holds lives on), for good:
+/// placed or in a roster again it stays so. Its record stays until the battle's scene is
+/// cleared (`release_unrostered`).
+fn finish(m: &Machine, vm: &SQVM, idx: usize) -> Result<(), String> {
+	let entity = {
+		let mut machine = m.borrow_mut();
+		let unit = &mut machine.units[idx];
+		if std::mem::replace(&mut unit.finished, true) {
+			return Ok(());
+		}
+		unit.entity.clone()
+	};
+	let ran = ignore_missing(entity.call_method(vm, "onFinish", ()));
+	unplace(m, idx);
+	{
+		let mut machine = m.borrow_mut();
+		machine.units[idx].dead = true;
+		machine.units[idx].sprites = Default::default();
+	}
+	left(m, vm, &entity);
+	ran
+}
+
+/// A roster let these units go: those neither the map nor another roster holds are finished.
+pub(super) fn out_of_roster(m: &Machine, vm: &SQVM, units: &[SqStrongRef]) -> Result<(), String> {
+	for unit in units {
+		let idx = m.borrow().by_identity.get(&unit.identity()).copied();
+		let Some(idx) = idx else { continue };
+		let held = {
+			let machine = m.borrow();
+			let on_map = machine.units[idx].tile.is_some() && !machine.units[idx].dead;
+			on_map || machine.is_rostered(idx)
+		};
+		if !held {
+			finish(m, vm, idx)?;
+		}
+	}
 	Ok(())
 }
 
@@ -134,17 +192,15 @@ fn left(m: &Machine, vm: &SQVM, entity: &SqStrongRef) {
 	}
 }
 
-/// `entity.die()`: the entity's `onFinish` runs (an actor's lifts its zones while still
-/// on the map), then it leaves the map and the battle (probed 2026-10-13: right after
-/// die() it is off the map, its tile empty, getEntityByID null). Its record stays, dead,
-/// until the battle's scene is cleared (`release_unrostered`).
+/// `entity.die()`: the battle knows it no more (`getEntityByID` is null) and, unless a
+/// roster holds it, it is finished. A roster's stands where it stood till it's let go
+/// (probed 2026-12-30, `campaign/gone_units`).
 pub(super) fn destroy(m: &Machine, vm: &SQVM, idx: usize) -> Result<(), String> {
-	let entity = m.borrow().units[idx].entity.clone();
-	ignore_missing(entity.call_method(vm, "onFinish", ()))?;
-	unplace(m, idx);
 	m.borrow_mut().units[idx].dead = true;
-	left(m, vm, &entity);
-	Ok(())
+	if m.borrow().is_rostered(idx) {
+		return Ok(());
+	}
+	finish(m, vm, idx)
 }
 
 /// `tile.removeObject()` (disassembled, 0x4dab60): whatever stands on tile `tile`, a map
@@ -169,10 +225,7 @@ pub(super) fn remove_object(m: &Machine, vm: &SQVM, tile: usize) -> Result<(), S
 		return Ok(());
 	};
 	unplace(m, idx);
-	// Already gone from the battle while its onFinish runs (probed 2026-10-21: in it,
-	// getEntityByID finds it no more and it isn't placed). Whether die()'s onFinish
-	// sees the same isn't probed; it keeps its order.
-	m.borrow_mut().units[idx].dead = true;
+	// Already off the map while its onFinish runs (probed 2026-10-21).
 	destroy(m, vm, idx)
 }
 
@@ -184,16 +237,16 @@ pub(super) fn object_remover(m: &Machine) -> ObjectRemover {
 
 /// `Tactical.addEntityToMap(entity, x, y)`: place an existing entity (a brother from
 /// the roster) at axial `(x, y)` and run its `onPlacedOnMap`. Already placed: the
-/// original only logs an error.
+/// original only logs an error. A finished one stands there with no callback.
 pub(super) fn add_to_map(m: &Machine, vm: &SQVM, entity: &TacticalEntity, q: i64, r: i64) -> Result<(), String> {
-	let (idx, placed, is_actor, grid) = {
+	let (idx, placed, finished, is_actor, grid) = {
 		let machine = m.borrow();
 		let idx = *machine
 			.by_identity
 			.get(&entity.identity)
 			.ok_or("addEntityToMap: not a tactical entity")?;
 		let rec = &machine.units[idx];
-		(idx, rec.tile.is_some(), rec.is_actor, machine.grid.clone().ok_or("no battle map")?)
+		(idx, rec.tile.is_some(), rec.finished, rec.is_actor, machine.grid.clone().ok_or("no battle map")?)
 	};
 	if placed {
 		eprintln!("TacticalScene: TacticalEntity already placed on tactical map!");
@@ -201,6 +254,9 @@ pub(super) fn add_to_map(m: &Machine, vm: &SQVM, entity: &TacticalEntity, q: i64
 	}
 	let tile = grid.borrow().idx_axial(q, r).ok_or_else(|| format!("addEntityToMap: ({q}, {r}) is off the map"))?;
 	place(m, idx, tile, is_actor)?;
+	if finished {
+		return Ok(());
+	}
 	ignore_missing(entity.value.call_method(vm, "onPlacedOnMap", ()))
 }
 

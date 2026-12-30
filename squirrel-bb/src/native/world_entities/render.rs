@@ -27,7 +27,8 @@
 //!
 //! Divergence: the original only draws (and so only discovers) entities on screen. The
 //! camera follows the player and the vision radius is smaller than the screen, so
-//! headless every entity is considered drawn.
+//! headless every entity is considered drawn. A fading location dies only drawn there
+//! (W9 in `docs/vanilla_weirdness.md`), here 500 ms after `fadeAndDie` anywhere.
 
 use std::cell::RefCell;
 use std::rc::Rc;
