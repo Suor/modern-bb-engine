@@ -140,6 +140,37 @@ fn virtual_speed_scales_and_pauses_virtual_time() {
 }
 
 #[test]
+fn a_running_event_is_still_listed_and_one_it_schedules_not_yet() {
+	let (vm, time) = setup();
+	vm.run_script(
+		r#"
+		::seen <- [];
+		local has = @() ::seen.push(Time.hasEventScheduled(TimeUnit.Virtual));
+		Time.scheduleEvent(TimeUnit.Virtual, 0, @(_) has(), null);
+		Time.scheduleEvent(TimeUnit.Real, 0, function (_) {
+			has();
+			Time.scheduleEvent(TimeUnit.Virtual, 0, @(_) null, null);
+			has();
+		}, null);
+		"#,
+		"schedule",
+	)
+	.expect("events scheduled");
+	time.tick(&vm, 1.0);
+	vm.run_script(
+		r#"
+		assert(::seen.len() == 3);
+		assert(::seen[0] == true);  // the running event itself
+		assert(::seen[1] == false); // it's gone once over
+		assert(::seen[2] == false); // one scheduled by an event joins after the pass
+		assert(Time.hasEventScheduled(TimeUnit.Virtual));
+		"#,
+		"seen",
+	)
+	.expect("the list as the original keeps it");
+}
+
+#[test]
 fn schedule_event_real_fires_after_delay_with_userdata() {
 	let (vm, time) = setup();
 	vm.run_script(
@@ -332,15 +363,13 @@ fn an_event_scheduled_by_a_callback_waits_for_the_next_pass() {
 		::child <- false;
 		Time.scheduleEvent(TimeUnit.Real, 0, function (_u) {
 			Time.scheduleEvent(TimeUnit.Real, 0, function (_u) { ::child = true; }, null);
-			// Not counted until the pass ends (the original keeps it on a side list).
-			::seen <- Time.hasEventScheduled(TimeUnit.Real);
 		}, null);
 		"#,
 		"sched",
 	)
 	.unwrap();
 	time.tick(&vm, 16.0);
-	vm.run_script("assert(::child == false); assert(::seen == false);", "same_pass").expect("not in the same pass");
+	vm.run_script("assert(::child == false);", "same_pass").expect("not in the same pass");
 	assert_eq!(time.pending_events(), 1);
 	time.tick(&vm, 16.0);
 	vm.run_script("assert(::child == true);", "next_pass").expect("fired in the next pass");

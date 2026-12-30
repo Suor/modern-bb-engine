@@ -1,0 +1,7 @@
+# captured 2026-12-30 from Battle Brothers 1.5.2.3 (vanilla + zzz_bbtales_runner.zip)
+PROBE before any = bool false
+PROBE first, running = bool true
+PROBE first, another scheduled = bool true
+PROBE next event of the pass = bool false
+PROBE scheduled by the first, running = bool true
+PROBE in the end = bool false

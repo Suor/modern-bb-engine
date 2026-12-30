@@ -87,6 +87,9 @@ enum Action {
 	/// The engine's own (the music's and the ambience's timers): the original keeps them
 	/// on the same list, so `clearEvents` drops them and `hasEventScheduled` sees them.
 	Native(Box<dyn FnOnce()>),
+	/// Taken out to run: the event itself is still on the list, as in the original
+	/// (disassembled, `0x544599`), so `hasEventScheduled` asked by it sees it.
+	Running,
 }
 
 #[derive(Default)]
@@ -172,12 +175,18 @@ impl TimeService {
 				if i >= st.events.len() {
 					break;
 				}
-				st.events.remove(i)
+				std::mem::replace(&mut st.events[i].action, Action::Running)
 			};
-			match due.action {
+			match due {
 				// A throwing callback must not abort the frame.
 				Action::Script { callback, this, userdata } => drop(callback.call_with_this(vm, &this, (userdata,))),
 				Action::Native(run) => run(),
+				Action::Running => {}
+			}
+			// Gone already if a host cleared the list from the callback.
+			let mut st = self.state.borrow_mut();
+			if matches!(st.events.get(i), Some(Event { action: Action::Running, .. })) {
+				st.events.remove(i);
 			}
 		}
 		let mut st = self.state.borrow_mut();
@@ -363,8 +372,9 @@ impl TimeService {
 			// Compares against the internal unit (see `KIND_*`), so `Rounds` (2) asks
 			// for frame events and is false for scheduled Rounds events, 3 finds those,
 			// and 4 is "any event". Events scheduled during the running pass don't
-			// count yet (disassembled, 0x51d2d0). The engine's timers count as well:
-			// with the world's ambience running, Real and 4 are always true (probed).
+			// count yet (disassembled, 0x51d2d0), the running one still does (probed).
+			// The engine's timers count as well: with the world's ambience running, Real
+			// and 4 are always true (probed).
 			("hasEventScheduled", {
 				let state = self.state.clone();
 				vm.make_closure(move |unit: i64| {
