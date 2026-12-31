@@ -201,9 +201,13 @@ fn set_color_text(t: &mut TileHandle, text: &str) -> Result<(), String> {
 
 /// Clear tile `t` of what carries any of `flags` (everything for `None`): its details,
 /// and through the clear hook the battle effects lying there (pools, landed heads).
+/// Cleared of everything, it hides nobody any more; by flags, even all of them, it still does.
 pub(super) fn clear_tile(t: &TileHandle, vm: &SQVM, flags: Option<i64>) -> Result<(), String> {
 	t.with_mut(member!("clear"), |d| match flags {
-		None => d.details.clear(),
+		None => {
+			d.details.clear();
+			d.is_hiding_entity = false;
+		}
 		Some(f) => d.details.retain(|detail| detail.borrow().flags & f == 0),
 	})?;
 	let hook = t.grid.borrow().clear_hook.clone();
