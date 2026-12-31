@@ -31,6 +31,7 @@ use bb_app::settings::Settings;
 use bb_app::wheel::touchpad::{Scroll, Touch, Touchpad};
 use bb_app::wheel::x11::{Turn, Turns};
 use bb_app::wheel::{self, Notches};
+use bb_app::free_time::FreeTime;
 use bb_app::pacing::Pacer;
 use bb_app::platform::WindowEnd;
 use bb_app::{keys, platform, screen_scale};
@@ -208,6 +209,10 @@ struct Running {
 	unchanged: bool,
 	/// When frames start (see `bb_app::pacing`).
 	pacer: Pacer,
+	/// What frames leave for the AI's thinking.
+	free_time: FreeTime,
+	/// How long this frame waited for the display.
+	acquiring: Duration,
 	/// The loop held the coming frame back until it was due (`App::about_to_wait`).
 	held_back: bool,
 	/// The refresh interval of the monitor the window is on, as the system last
@@ -582,6 +587,8 @@ impl App {
 			frames: 0,
 			unchanged: false,
 			pacer,
+			free_time: FreeTime::default(),
+			acquiring: Duration::ZERO,
 			held_back: false,
 			reported_refresh: None,
 			redraw_asked: None,
@@ -801,6 +808,8 @@ impl Running {
 	fn paced(&mut self, at: Instant, presented: bool) {
 		let waited = std::mem::take(&mut self.held_back);
 		self.pacer.frame(at, presented, waited, self.frame_cap());
+		let idle = std::mem::take(&mut self.acquiring) + self.game.take_background_took();
+		self.free_time.frame(at.elapsed().saturating_sub(idle));
 	}
 
 	/// Show the cursor the game wants over the window (see `bb_app::game_cursor`): the
@@ -889,6 +898,8 @@ impl Running {
 			times.stepped = stepped;
 		}
 		self.touch_scroll(now);
+		let interval = self.frame_cap().unwrap_or_default().max(self.pacer.refresh());
+		self.game.set_background_time(self.free_time.next(interval));
 		self.game.step(stepped)?;
 		// Beside `stats`' log, what the renderer holds (every 5 s, with `BB_STATS`).
 		if self.next_stats.is_some_and(|at| now >= at) {
@@ -999,7 +1010,9 @@ impl Running {
 			}
 		}
 		let acquire_span = bb_render::frame_timing::span("acquire");
+		let acquiring = Instant::now();
 		let acquired = self.surface.get_current_texture();
+		self.acquiring = acquiring.elapsed();
 		drop(acquire_span);
 		let texture = match acquired {
 			wgpu::CurrentSurfaceTexture::Success(t) | wgpu::CurrentSurfaceTexture::Suboptimal(t) => {

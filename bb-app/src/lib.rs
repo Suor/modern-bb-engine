@@ -11,6 +11,7 @@ pub mod failure;
 #[cfg(feature = "ui")]
 pub mod frame_scenes;
 pub mod fps;
+pub mod free_time;
 pub mod front;
 pub mod game;
 pub mod game_cursor;

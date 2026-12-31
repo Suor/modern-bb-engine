@@ -21,6 +21,7 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::time::{Duration, Instant};
 
 use squirrel::{SQVM, SqStrongRef, SqTable};
 
@@ -103,6 +104,13 @@ struct Machine {
 	instantiate: Instantiator,
 	bg_callback: Option<SqStrongRef>,
 	bg_suspended: bool,
+	/// How long into its run the background task isn't suspended yet (see
+	/// [`RootState::set_background_time`]).
+	bg_time: Duration,
+	/// When the running background task is suspended.
+	bg_until: Option<Instant>,
+	/// How long it last ran.
+	bg_took: Duration,
 	/// What `State.updateScene()` runs: the host's scene updates (world thinkers, …).
 	scene_update: Option<SceneUpdate>,
 	/// What `State.renderScene()` runs: the logic side of rendering (discovery, …).
@@ -327,6 +335,9 @@ impl RootState {
 				instantiate,
 				bg_callback: None,
 				bg_suspended: false,
+				bg_time: Duration::ZERO,
+				bg_until: None,
+				bg_took: Duration::ZERO,
 				scene_update: None,
 				scene_render: None,
 				mouse_listener: None,
@@ -414,7 +425,10 @@ impl RootState {
 		};
 		let is_bg_suspended = {
 			let m = self.machine.clone();
-			vm.make_closure(move || -> bool { m.borrow().bg_suspended })
+			vm.make_closure(move || -> bool {
+				let m = m.borrow();
+				m.bg_suspended && m.bg_until.is_none_or(|until| Instant::now() >= until)
+			})
 		};
 
 		let is_visible = {
@@ -680,17 +694,26 @@ impl RootState {
 	/// (`0x521910`: sets the flag, then waits for the task to return). The scripts return
 	/// once suspended and past their allotment (`isAllottedTimeReached`:
 	/// `Const.AI.AllottedTimePerEvaluationRun`, 5 ms of `Time.getExactTime`), and go on
-	/// where they were the next time. Run inline, the frame needs the VM back at once, so
-	/// the task runs suspended from the start. Under the live exact clock an AI
-	/// evaluation yields after its 5 ms and spreads over frames, as the original's (which
-	/// gets the rest of its frame on top). Under the frame clock no time passes within a
-	/// call, so nothing yields for time (tests, traces).
+	/// where they were the next time. Run inline, the task has what the host leaves it of
+	/// the frame ([`set_background_time`](Self::set_background_time)) before it is
+	/// suspended. Under the live exact clock an AI evaluation yields then and spreads over
+	/// frames, as the original's. Under the frame clock no time passes within a call, so
+	/// nothing yields for time (tests, traces).
 	pub fn run_background(&self, vm: &SQVM) -> Result<(), String> {
 		let callback = self.machine.borrow().bg_callback.clone();
 		let Some(callback) = callback else { return Ok(()) };
-		let was = std::mem::replace(&mut self.machine.borrow_mut().bg_suspended, true);
+		let started = Instant::now();
+		let was = {
+			let mut m = self.machine.borrow_mut();
+			m.bg_until = (!m.bg_time.is_zero()).then(|| started + m.bg_time);
+			std::mem::replace(&mut m.bg_suspended, true)
+		};
 		let result = callback.call(vm, ());
-		self.machine.borrow_mut().bg_suspended = was;
+		let mut m = self.machine.borrow_mut();
+		m.bg_suspended = was;
+		m.bg_until = None;
+		m.bg_took = started.elapsed();
+		drop(m);
 		self.settle(result)
 	}
 
@@ -725,6 +748,17 @@ impl RootState {
 	/// `isBackgroundTaskSuspended` checkpoints.
 	pub fn background_callback(&self) -> Option<SqStrongRef> {
 		self.machine.borrow().bg_callback.clone()
+	}
+
+	/// Let the background task run for `time` of each frame before it is suspended (none
+	/// at first: suspended from its start).
+	pub fn set_background_time(&self, time: Duration) {
+		self.machine.borrow_mut().bg_time = time;
+	}
+
+	/// How long the background task last ran, zero since taken.
+	pub fn take_background_took(&self) -> Duration {
+		std::mem::take(&mut self.machine.borrow_mut().bg_took)
 	}
 
 	/// Set the `isBackgroundTaskSuspended` flag the scripts poll.

@@ -346,6 +346,16 @@ impl Game {
 		self.front.engine().time().real_seconds()
 	}
 
+	/// Let the scripts' background task (the AI's thinking) take `time` of each step.
+	pub fn set_background_time(&self, time: std::time::Duration) {
+		self.engine().root_state().set_background_time(time);
+	}
+
+	/// How long that task took of the last step.
+	pub fn take_background_took(&self) -> std::time::Duration {
+		self.engine().root_state().take_background_took()
+	}
+
 	/// Advance the game by `ms` of real time: a step, as the FPS display counts them
 	/// beside the frames presented ([`Game::presented`]).
 	pub fn step(&mut self, ms: f64) -> Result<(), String> {

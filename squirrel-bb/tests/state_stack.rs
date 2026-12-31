@@ -201,6 +201,19 @@ fn background_task_runs_suspended() {
 	vm.run_script("::outside <- ::Root.isBackgroundTaskSuspended();", "after").expect("poll after");
 	assert_eq!(SqTable::root(&vm).get::<bool>("outside"), Some(false), "as it was afterwards");
 
+	root_state.set_background_time(std::time::Duration::from_millis(1));
+	vm.run_script(
+		"::Root.setBackgroundTaskCallback(function () {
+			::inside = ::Root.isBackgroundTaskSuspended();
+			while (!::Root.isBackgroundTaskSuspended()) continue;
+		});",
+		"bg",
+	)
+	.expect("register a task for its time");
+	root_state.run_background(&vm).expect("run it");
+	assert_eq!(SqTable::root(&vm).get::<bool>("inside"), Some(false), "not suspended till its time is over");
+	assert!(root_state.take_background_took() >= std::time::Duration::from_millis(1));
+
 	root_state.clear();
 }
 
