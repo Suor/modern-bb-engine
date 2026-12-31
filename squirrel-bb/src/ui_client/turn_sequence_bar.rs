@@ -10,10 +10,12 @@
 //! picks the first entity not being removed, so an entity added mid-turn re-selects the
 //! current one (whose turn then resumes), like the original. Headless, each step and
 //! each removal takes one pump instead of an animation, and a selection waits for the
-//! pump after a removal (the gap closes first). That leaves the scripts one update in
-//! between, as the animation does: after `pushEntityBack` of the acting entity (which
-//! doesn't lock the bar) the original's next update ends the turn of whoever is now
-//! first before the bar selects it (traced in a hexen battle).
+//! pump after a removal (the gap closes first) or an addition. That leaves the scripts
+//! one update in between, as the animation does: after `pushEntityBack` of the acting
+//! entity (which doesn't lock the bar) the original's next update ends the turn of
+//! whoever is now first before the bar selects it (traced in a hexen battle); and what
+//! the scripts put off to the next frame as they spawn the units (Reforged gives them
+//! their weapons' perks so) runs before the battle's first turn starts.
 
 use squirrel::{SQVM, SqStrongRef};
 
@@ -44,6 +46,8 @@ pub(super) struct TurnSequenceBar {
 	entries: Vec<Entry>,
 	/// The first-slot selection timer is running.
 	armed: bool,
+	/// An entity was added since the last pump.
+	added: bool,
 	selection: Option<Selection>,
 }
 
@@ -67,6 +71,7 @@ impl TurnSequenceBar {
 				}
 				self.entries.push(Entry { id, removing: false });
 				self.armed = true;
+				self.added = true;
 			}
 			"insertEntity" => {
 				let Some(id) = entity_id(vm, &call.data) else { return };
@@ -97,8 +102,9 @@ impl TurnSequenceBar {
 	}
 
 	/// One pump: advance a selection in progress, finish removals, and select a new
-	/// first entity if armed.
+	/// first entity if armed before it.
 	pub(super) fn advance(&mut self, vm: &SQVM, receiver: &SqStrongRef) -> Result<(), String> {
+		let added = std::mem::take(&mut self.added);
 		if let Some(sel) = self.selection.take() {
 			match sel.next {
 				Step::Entered => {
@@ -114,7 +120,7 @@ impl TurnSequenceBar {
 		}
 		let removed = self.entries.iter().any(|e| e.removing);
 		self.entries.retain(|e| !e.removing);
-		if removed {
+		if removed || added {
 			return Ok(());
 		}
 		if self.armed {
