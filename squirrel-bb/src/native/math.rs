@@ -9,7 +9,7 @@
 //! once by the native installer and shared with `color.varyRGB`.
 
 use squirrel::{
-	DynNumber, FromArg, Native, Number, SQVM, SqObjectType, SqStrongRef, SqTable, Truncating,
+	DynNumber, FromArg, Native, Number, SQVM, SqObjectType, SqStrongRef, SqTable,
 };
 
 use super::overload::{make_dispatcher, overload_key};
@@ -119,8 +119,10 @@ pub(crate) fn install(vm: &mut SQVM, prng: Prng) {
 	};
 	let rand_2 = {
 		let p = prng.clone();
-		// Vanilla passes floats (its maths on stats), taken truncated.
-		vm.make_closure(move |min: Truncating, max: Truncating| -> i64 { p.rand_range(min.0, max.0) })
+		// Vanilla passes floats (its maths on stats), taken truncated. The bounds are 32-bit:
+		// Reforged's `rand(1, 99999999999)` is up to 1215752191 (probed).
+		let bound = |x: DynNumber| i64::from(int_arg(x) as i32);
+		vm.make_closure(move |min: DynNumber, max: DynNumber| -> i64 { p.rand_range(bound(min), bound(max)) })
 	};
 	let rand_dispatch = make_dispatcher(vm, "rand");
 

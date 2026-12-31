@@ -28,3 +28,15 @@ p("seed2^32+5 rand(1,100)", @() seq(8, @() ::Math.rand(1, 100)));
 p("seedString rand(0,99)", @() seq(12, @() ::Math.rand(0, 99)));
 ::Math.seedRandomString("");
 p("seedString empty rand(0,99)", @() seq(8, @() ::Math.rand(0, 99)));
+// The bounds as 32-bit integers: 99999999999 is 1215752191, 199999999999 is below 1.
+::Math.seedRandom(42);
+p("rand(1,99999999999)", @() seq(4, @() ::Math.rand(1, 99999999999)));
+p("rand(1,199999999999)", @() seq(4, @() ::Math.rand(1, 199999999999)));
+p("rand(4294967297,4294967305)", @() seq(4, @() ::Math.rand(4294967297, 4294967305)));
+p("rand(0,2147483647)", @() seq(4, @() ::Math.rand(0, 2147483647)));
+// A range of 2^31 numbers and up.
+p("rand(-1,2147483647)", @() seq(4, @() ::Math.rand(-1, 2147483647)));
+p("rand(-2000000000,2000000000)", @() seq(4, @() ::Math.rand(-2000000000, 2000000000)));
+p("then rand(1,100)", @() seq(4, @() ::Math.rand(1, 100)));
+p("rand(0,1e10)", @() seq(4, @() ::Math.rand(0, 1e10)));
+p("then rand(1,100) again", @() seq(4, @() ::Math.rand(1, 100)));
