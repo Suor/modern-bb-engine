@@ -95,6 +95,10 @@ local origSeed = ::Math.seedRandom;
 
 #[test]
 fn a_battle_is_draw_exact_against_the_original() {
+	harness::fails_without_fangshire(battle_is_draw_exact);
+}
+
+fn battle_is_draw_exact() {
 	let dir = Path::new(harness::STEAM_DATA_DIR);
 	if !dir.exists() {
 		bb_engine::harness::skip(format!("{} not present", dir.display()));

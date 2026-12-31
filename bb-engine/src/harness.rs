@@ -62,6 +62,18 @@ pub fn skip(why: impl fmt::Display) {
 	eprintln!("skipping: {why}");
 }
 
+/// Runs a test whose expected values were taken with every DLC. Its failure is expected
+/// where the install lacks Fangshire (`data_002.dat`), whose helmet in the starting stash
+/// shifts every later draw of a campaign; a pass there fails, so that this mark goes.
+pub fn fails_without_fangshire(test: fn()) {
+	let dir = Path::new(STEAM_DATA_DIR);
+	if !dir.exists() || dir.join("data_002.dat").exists() {
+		return test();
+	}
+	assert!(std::panic::catch_unwind(test).is_err(), "passed without Fangshire: it needs no fails_without_fangshire");
+	eprintln!("expected failure: no Fangshire DLC (data_002.dat) in {}", dir.display());
+}
+
 /// [`skip`] for a test of a `harness = false` binary, named `name`: prints its
 /// libtest-style line (`test <name> ... skipping: <why>`, or `... FAILED` and why) and
 /// returns the binary's exit status.

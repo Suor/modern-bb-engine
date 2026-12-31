@@ -132,6 +132,10 @@ fn run_ours() -> Vec<String> {
 
 #[test]
 fn world_ui_payloads_match_the_original() {
+	harness::fails_without_fangshire(payloads_match);
+}
+
+fn payloads_match() {
 	if !Path::new(harness::STEAM_DATA_DIR).exists() {
 		bb_engine::harness::skip(format!("no install at {}", harness::STEAM_DATA_DIR));
 		return;

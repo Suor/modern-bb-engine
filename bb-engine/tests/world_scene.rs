@@ -10,6 +10,10 @@ use squirrel::{Number, SqStrongRef, SqTable};
 
 #[test]
 fn a_new_campaign_world_is_ready_to_draw() {
+	harness::fails_without_fangshire(world_is_ready);
+}
+
+fn world_is_ready() {
 	let dir = Path::new(STEAM_DATA_DIR);
 	if !dir.exists() {
 		bb_engine::harness::skip(format!("{STEAM_DATA_DIR} not present"));

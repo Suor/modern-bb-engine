@@ -94,6 +94,10 @@ const STASH: [&str; 4] = [
 
 #[test]
 fn new_campaign_is_seed_exact_with_the_original() {
+	harness::fails_without_fangshire(campaign_is_seed_exact);
+}
+
+fn campaign_is_seed_exact() {
 	let dir = Path::new(harness::STEAM_DATA_DIR);
 	if !dir.exists() {
 		bb_engine::harness::skip(format!("{} not present", dir.display()));

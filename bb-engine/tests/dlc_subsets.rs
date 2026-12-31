@@ -78,6 +78,10 @@ fn check_without(dir: &Path, missing: &[&str], full_mask: Option<i64>) -> i64 {
 
 #[test]
 fn every_dlc_subset_boots_and_starts_a_campaign() {
+	harness::fails_without_fangshire(every_subset_boots);
+}
+
+fn every_subset_boots() {
 	let dir = Path::new(harness::STEAM_DATA_DIR);
 	if !dir.exists() {
 		bb_engine::harness::skip(format!("{} not present", dir.display()));
