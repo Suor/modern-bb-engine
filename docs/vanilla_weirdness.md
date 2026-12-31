@@ -158,3 +158,9 @@ the world was unpaused.
 
 **Who does it:** scripts that wait for a `WeakTableRef` of a location to become null. Ask
 `isAlive()` too.
+
+## W10. A tile's `IsContainingItemsFlipped` reads `IsContainingItems`
+
+Whatever is written to it, reading it gives whether the tile has items: false right after
+`= true` on an empty tile, true right after `= false` on one with items. Vanilla only writes it, as a
+dead man's things fall. Probe: `menu/tile_items_flipped`.

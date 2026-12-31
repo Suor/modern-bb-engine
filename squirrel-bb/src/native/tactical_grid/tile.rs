@@ -287,7 +287,12 @@ pub(super) fn build_class(vm: &mut SQVM) -> SqClass<TileHandle> {
 	// Read-only: it follows `Properties` (see `properties_delegate`).
 	b = ro!(b, "IsCorpseSpawned", |d: &TacticalTileData| d.is_corpse_spawned, bool);
 	b = ro!(b, "IsDiscovered", |d: &TacticalTileData| d.is_discovered, bool);
-	b = rw!(b, "IsContainingItemsFlipped", is_containing_items_flipped, bool);
+	// The original's getter is `IsContainingItems`'s, so what is written never shows.
+	b = b.property_try(
+		"IsContainingItemsFlipped",
+		|t: &TileHandle| t.with(member!("IsContainingItemsFlipped"), |d| d.is_containing_items),
+		|t: &mut TileHandle, _: bool| t.with_mut(member!("IsContainingItemsFlipped"), |_| ()),
+	);
 	b = b.property_ro_try("ID", TileHandle::script_id);
 	// The axial coords (`Coords.X`/`Coords.Y`) as plain fields.
 	b = ro!(b, "X", |d: &TacticalTileData| d.q, i64);

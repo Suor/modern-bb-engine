@@ -1,0 +1,7 @@
+# captured 2026-12-31 from Battle Brothers 1.5.2.3 (vanilla + zzz_bbtales_runner.zip, parity_menu_script_load_errors.zip)
+PROBE fresh = string flipped=false items=false
+PROBE flipped, no items = string flipped=false items=false
+PROBE items = string flipped=true items=true
+PROBE items, not flipped = string flipped=true items=true
+PROBE no items = string flipped=false items=false
+PROBE cleared = string flipped=false items=false

@@ -65,7 +65,6 @@ pub(crate) struct TacticalTileData {
 	pub is_corpse_spawned: bool,
 	pub is_discovered: bool,
 	pub is_containing_items: bool,
-	pub is_containing_items_flipped: bool,
 	pub tv_height: i64,
 	pub tv_terrain: i64,
 	pub tv_level_disadvantage: i64,
