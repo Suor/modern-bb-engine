@@ -731,6 +731,10 @@ fn a_failed_start_takes_its_window_down_before_the_message_box() {
 
 /// Without gamescope's Vulkan layer the window isn't left to the process's end as it
 /// quits (see `bb_exits_cleanly`): destroyed on Wayland, hidden on X11. Neither crashes.
+///
+/// gamescope 3.17.1 sometimes never answers the window's first frame without its layer,
+/// more often held to a few cores, and the driver waits for it in `present` for good: a
+/// hang there, with 7 commits in `WAYLAND_DEBUG`'s log, isn't bb's.
 #[cfg(target_os = "linux")]
 #[test]
 fn bb_exits_cleanly_without_gamescopes_layer() {
@@ -1020,6 +1024,9 @@ fn check_snapshot(dir: &Path) {
 ///   at 2560x1358. With undrawn frames paced a refresh after their own start, the frame
 ///   after a presented one came at once (the display's queue had room): ~312 steps a
 ///   second at 180 Hz, ~114 at 60 Hz.
+///
+/// Needs an optimised build and a machine with cores to spare, as
+/// `the_world_steps_whole_refreshes_though_frames_start_late` does.
 #[test]
 #[cfg_attr(not(feature = "ui"), ignore = "needs the ui feature: without the page, the game starts a campaign, whose world map draws every frame")]
 fn the_game_steps_at_the_displays_rate_whichever_frames_are_presented() {
