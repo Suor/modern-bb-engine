@@ -2,12 +2,22 @@
 //! compiler substitutes `const` and `enum` values) and whether it emits debug info.
 //! A compile cache must key on this as well as on the source.
 
+use std::cell::Cell;
+
 use squirrel::{SQVM, SqRef, SqTable};
 
 /// A fingerprint of everything in this VM that changes what compiling a given source
 /// produces (see the module docs). Independent of the constant table's iteration order.
-pub(crate) fn compile_context(vm: &SQVM) -> u64 {
-	mix(table_hash(&SqTable::consts(vm)) ^ u64::from(vm.debug_info_enabled()))
+///
+/// `known` keeps the table's hash with the stamp it's for: mods load by thousands of files
+/// and seldom declare a constant.
+pub(crate) fn compile_context(vm: &SQVM, known: &Cell<(u64, u64)>) -> u64 {
+	let stamp = vm.consts_stamp();
+	if stamp == 0 || known.get().0 != stamp {
+		let hash = table_hash(&SqTable::consts(vm));
+		known.set((vm.consts_stamp(), hash));
+	}
+	mix(known.get().1 ^ u64::from(vm.debug_info_enabled()))
 }
 
 fn mix(mut h: u64) -> u64 {
@@ -48,5 +58,33 @@ fn value_hash(value: &SqRef) -> u64 {
 		SqRef::Other(kind) => mix(8 ^ ((*kind as u64) << 8)),
 		// Constants are scalars, strings or enum tables; no other kind can appear.
 		_ => mix(9),
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn the_known_hash_follows_the_constants() {
+		let vm = SQVM::new(1024);
+		let known = Cell::default();
+		for src in [
+			"local a = 1;",
+			"const A = 1;",
+			"return A;",
+			"const A = 2;",
+			"enum E { A, B }",
+			"compilestring(\"const B = 3;\");",
+			"::kept <- getconsttable();",
+			"::kept.A = 5;",
+			"::kept.E.A = 5;",
+			"::kept.C <- 5;",
+		] {
+			vm.run_script(src, "consts").unwrap();
+			let afresh = compile_context(&vm, &Cell::default());
+			assert_eq!(compile_context(&vm, &known), afresh, "{src}");
+			assert_eq!(compile_context(&vm, &known), afresh, "{src}, again");
+		}
 	}
 }

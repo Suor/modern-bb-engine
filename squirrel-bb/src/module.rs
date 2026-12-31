@@ -39,7 +39,7 @@ pub(crate) fn include<S: ScriptSource>(
 		None => state
 			.borrow()
 			.source
-			.load_for(&file_path, &|| compile_context(vm))
+			.load_for(&file_path, &|| compile_context(vm, &state.borrow().consts_hash))
 			.ok_or_else(|| match state.borrow().source.load_failure(&file_path) {
 				Some(failure) => ScriptError::Unreadable { file: failure.file, reason: failure.reason },
 				None => ScriptError::NotFound(norm.clone()),
@@ -72,7 +72,7 @@ pub(crate) fn include<S: ScriptSource>(
 	let bytecode = matches!(script, LoadedScript::Bytecode(_));
 	let closure = match script {
 		LoadedScript::Source(bytes) => {
-			let before = caches_compiles.then(|| compile_context(vm));
+			let before = caches_compiles.then(|| compile_context(vm, &state.borrow().consts_hash));
 			let source = String::from_utf8_lossy(&bytes);
 			let compiled = if go_on {
 				vm.compile_capturing(&source, &file)
@@ -83,7 +83,7 @@ pub(crate) fn include<S: ScriptSource>(
 			// Offer the compile for caching, unless it declared constants: loading it
 			// from a cache would skip those declarations, which later compiles rely on.
 			if let (Ok(closure), Some(before)) = (&compiled, before)
-				&& compile_context(vm) == before
+				&& compile_context(vm, &state.borrow().consts_hash) == before
 				&& let Ok(bytecode) = closure.write_closure(vm)
 			{
 				state.borrow().source.compiled(&file_path, before, &bytecode);

@@ -58,6 +58,8 @@ pub(crate) struct State<S: ScriptSource> {
 	pub(crate) lazy_members: bool,
 	/// Transpiler hooks registered for scripts not yet loaded (`ModernEngine.Transpiler`).
 	pub(crate) transpilers: crate::transpiler::Transpilers,
+	/// The constant table's stamp and hash, for [`crate::compile_context`].
+	pub(crate) consts_hash: std::cell::Cell<(u64, u64)>,
 	/// What a script error in a file's load or `create()` does (see [`crate::ScriptErrors`]).
 	pub(crate) script_errors: crate::ScriptErrors,
 }
@@ -78,6 +80,7 @@ impl<S: ScriptSource> State<S> {
 			lazy_levels: std::env::var("BB_LAZY_LEVELS").map_or(true, |v| v != "0"),
 			lazy_members: std::env::var("BB_LAZY_MEMBERS").map_or(true, |v| v != "0"),
 			transpilers: Default::default(),
+			consts_hash: Default::default(),
 			script_errors: crate::ScriptErrors::Fail,
 		}
 	}

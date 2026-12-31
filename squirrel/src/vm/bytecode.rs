@@ -95,6 +95,12 @@ impl SqStrongRef {
 }
 
 impl SQVM {
+	/// The state of the constant table: the same number while nothing has changed the
+	/// table, 0 once that can't be told, as a script has taken the table itself.
+	pub fn consts_stamp(&self) -> u64 {
+		unsafe { squirrel_sys::sq_getconstsstamp(self.as_ptr()) }
+	}
+
 	/// Whether the compiler emits debug info (`sq_enabledebuginfo`, or `enabledebuginfo()`
 	/// from a script). It changes the bytecode a compile produces.
 	pub fn debug_info_enabled(&self) -> bool {

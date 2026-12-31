@@ -20,6 +20,8 @@ mod bindenv_tests;
 #[cfg(test)]
 mod close_tests;
 #[cfg(test)]
+mod compiled_string_tests;
+#[cfg(test)]
 mod float_format_tests;
 #[cfg(test)]
 mod lookup_cache_tests;
