@@ -112,6 +112,12 @@ pub(crate) fn position_f32(vm: &SQVM, v: &SqStrongRef, native: &str) -> Result<(
 	position(vm, v, native).map(|(x, y)| (x as f32, y as f32))
 }
 
+/// The way from `a` to `b` and its length, in f32 as the original computes them.
+fn between(a: &Vec2f, b: &Vec2f) -> (f32, f32, f32) {
+	let (dx, dy) = (b.x as f32 - a.x as f32, b.y as f32 - a.y as f32);
+	(dx, dy, (dx * dx + dy * dy).sqrt())
+}
+
 /// Register `vec2f`/`vec2i` and the vector root functions; their classes.
 pub(crate) fn install(vm: &mut SQVM) -> (VecClass, Vec2iClass) {
 	let vec2f = ClassBuilder::<Vec2f>::new("vec2f")
@@ -132,9 +138,7 @@ pub(crate) fn install(vm: &mut SQVM) -> (VecClass, Vec2iClass) {
 
 	// getVecDistance(a, b) -> Euclidean distance.
 	vm.register("getVecDistance", |a: Native<Vec2f>, b: Native<Vec2f>| {
-		let dx = a.0.x - b.0.x;
-		let dy = a.0.y - b.0.y;
-		(dx * dx + dy * dy).sqrt()
+		f64::from(between(&a.0, &b.0).2)
 	});
 
 	// getVecDir(a, b) -> unit vector pointing from a toward b (zero vector if the
@@ -143,16 +147,12 @@ pub(crate) fn install(vm: &mut SQVM) -> (VecClass, Vec2iClass) {
 	vm.register(
 		"getVecDir",
 		move |a: Native<Vec2f>, b: Native<Vec2f>| {
-			let dx = b.0.x - a.0.x;
-			let dy = b.0.y - a.0.y;
-			let len = (dx * dx + dy * dy).sqrt();
+			let (dx, dy, len) = between(&a.0, &b.0);
 			let dir = if len == 0.0 {
 				Vec2f { x: 0.0, y: 0.0 }
 			} else {
-				Vec2f {
-					x: dx / len,
-					y: dy / len,
-				}
+				let inv = 1.0 / len;
+				Vec2f { x: f64::from(dx * inv), y: f64::from(dy * inv) }
 			};
 			dir_factory.new_instance(dir)
 		},

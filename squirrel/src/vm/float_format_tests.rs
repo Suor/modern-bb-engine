@@ -460,3 +460,18 @@ fn format_float_agrees_with_libc_apart_from_ties() {
 		assert_eq!(ours(spec, v), libc(spec, v), "{spec:?} of {v:e}");
 	}
 }
+
+/// The original's floats are 32 bits, a native's result included: 9164.99999 of a `pow` in
+/// 64 bits is 9165 there.
+#[test]
+fn natives_results_are_single_precision() {
+	run_f32(
+		r#"
+		::eq("floor(pow())", @() floor(pow(10209931 / 8388608.0 * 100, 1.9)), 9165.0);
+		::eq("sqrt", @() format("%.17g", sqrt(2)), "1.4142135381698608");
+		::eq("mapped", @() format("%.17g", [2].map(@(x) sqrt(x))[0]), "1.4142135381698608");
+		::eq("by call()", @() format("%.17g", sqrt.call(this, 2)), "1.4142135381698608");
+		::eq("by acall()", @() format("%.17g", sqrt.acall([this, 2])), "1.4142135381698608");
+"#,
+	);
+}
