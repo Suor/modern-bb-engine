@@ -52,6 +52,35 @@ impl SqStrongRef {
 		}
 		ok
 	}
+
+	/// Says this class wraps the table in its field `field`: the VM then reads the table's
+	/// slots without calling the class's `_get` (`sq_setweakget`). Returns `false` if this is
+	/// not a class with a `_get` naming the field.
+	pub fn set_weak_get(&self, vm: &SQVM, field: &std::ffi::CStr) -> bool {
+		let ptr = vm.as_ptr();
+		self.push(vm);
+		let ok = unsafe { squirrel_sys::sq_setweakget(ptr, -1, field.as_ptr()) } == SQ_OK;
+		unsafe {
+			if !ok {
+				squirrel_sys::sq_reseterror(ptr);
+			}
+			squirrel_sys::sq_pop(ptr, 1);
+		}
+		ok
+	}
+}
+
+impl SQVM {
+	/// A native function `f(array, holder, key, value, gone)`: the first element whose
+	/// `element[holder][key]` is `value` and `element[holder][gone]` is false, or null: a
+	/// script's linear search in one call (`sq_findheld`).
+	pub fn find_held(&self) -> SqStrongRef {
+		let ptr = self.as_ptr();
+		unsafe { squirrel_sys::sq_newclosure(ptr, Some(squirrel_sys::sq_findheld), 0) };
+		let find = SqStrongRef::from_stack(self, -1);
+		unsafe { squirrel_sys::sq_pop(ptr, 1) };
+		find
+	}
 }
 
 impl SqTable<'_> {
@@ -98,7 +127,88 @@ impl SqTable<'_> {
 
 #[cfg(test)]
 mod tests {
-	use crate::{SQVM, SqTable};
+	use crate::{SQVM, SqStrongRef, SqTable};
+
+	#[test]
+	fn find_held_searches_as_its_loop_does() {
+		let vm = SQVM::new(1024);
+		SqTable::root(&vm).set("find", vm.find_held());
+		vm.run_script(
+			r#"
+			local item = @(id, gone = false) { m = { ID = id, Gone = gone } };
+			local items = [item("a", true), item("b"), item("a"), item("a"), item(5)];
+			local look = @(id) find(items, "m", "ID", id, "Gone");
+			assert(look("a") == items[2] && look("b") == items[1] && look(5.0) == items[4]);
+			assert(look("c") == null && look(null) == null && find([], "m", "ID", "a", "Gone") == null);
+			// Through a delegate and a `_get` too.
+			items = [{}.setdelegate(item("d")), {}.setdelegate({ _get = @(k) { ID = "e", Gone = false } })];
+			assert(look("d") == items[0] && look("e") == items[1]);
+			local caught = [];
+			foreach (bad in [[{}], [{ m = {} }], [{ m = { ID = "a" } }], {}])
+				try find(bad, "m", "ID", "a", "Gone") catch (e) caught.push(e);
+			assert(caught.len() == 4 && caught[0] == "the index 'm' does not exist");
+			"#,
+			"find_held",
+		)
+		.expect("found as by the loop");
+	}
+
+	#[test]
+	fn a_weak_get_answers_as_its_call_does() {
+		let vm = SQVM::new(1024);
+		let run = |marked: bool| {
+			vm.run_script(
+				r#"
+				::calls <- 0;
+				::Ref <- class {
+					Weak = null;
+					constructor(_t) { if (_t != null) this.Weak = _t.weakref(); }
+					function _get(_index) {
+						::calls++;
+						if (_index == "Own") return "own";
+						if (this.Weak == null) throw null;
+						local r = this.Weak[_index];
+						return typeof r == "function" ? r.bindenv(this.Weak) : r;
+					}
+				};
+				::Sub <- class extends ::Ref {};
+				"#,
+				"ref",
+			)
+			.unwrap();
+			if marked {
+				let class = SqTable::root(&vm).get::<SqStrongRef>("Ref").unwrap();
+				assert!(!class.set_weak_get(&vm, c"NoSuchField"));
+				assert!(class.set_weak_get(&vm, c"Weak"));
+			}
+			vm.compile(
+				r#"
+				local up = {Up = 7, function up() { return this.Name; }};
+				local t = {Name = "t", Own = "hidden", Nil = null, function name() { return this.Name; }};
+				t.setdelegate(up);
+				local out = "", refs = [::Ref(t), ::Sub(t), ::Ref(null)];
+				foreach (r in refs) foreach (key in ["Name", "Own", "Nil", "Up", "None", "len", 1]) {
+					local got;
+					try { got = r[key]; } catch (e) { got = "error " + e; }
+					out += (typeof got == "function" ? "f" : got) + " ";
+				}
+				out += refs[0].name() + refs[0].up();
+				local f = refs[1].name;
+				return out + f.call({Name = "other"}) + " " + ::calls;
+				"#,
+				"check",
+			)
+			.unwrap()
+			.call_ret::<String, _>(&vm, ())
+			.unwrap()
+			.unwrap()
+		};
+		let (called, marked) = (run(false), run(true));
+		let split = |s: &str| s.rsplit_once(' ').map(|(a, n)| (a.to_string(), n.parse::<i64>().unwrap())).unwrap();
+		let ((called, calls), (marked, marked_calls)) = (split(&called), split(&marked));
+		assert_eq!(marked, called);
+		assert_eq!((calls, marked_calls), (24, 13));
+	}
 
 	#[test]
 	fn f32_math_reproduces_the_original_32_bit_engine() {
