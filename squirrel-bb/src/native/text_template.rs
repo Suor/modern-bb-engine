@@ -20,6 +20,7 @@
 //! The picks draw from a stream of the original's own (a `mt19937_64` seeded from the OS
 //! at startup, never by scripts), so they can't be reproduced and touch no other stream.
 
+use memchr::{memchr, memmem, memrchr};
 use squirrel::{SqArray, SqRef};
 
 use super::EngineRng;
@@ -29,7 +30,7 @@ fn split(s: &[u8]) -> Vec<&[u8]> {
 	const DELIM: &[u8] = b" | ";
 	let mut out = Vec::new();
 	let mut pos = 0;
-	while let Some(i) = s[pos..].windows(DELIM.len()).position(|w| w == DELIM) {
+	while let Some(i) = memmem::find(&s[pos..], DELIM) {
 		out.push(&s[pos..pos + i]);
 		pos += i + DELIM.len();
 	}
@@ -40,24 +41,29 @@ fn split(s: &[u8]) -> Vec<&[u8]> {
 	out
 }
 
-/// `0x505ba0`: resolve the choices in `s`.
-fn resolve(s: &[u8], rng: &EngineRng) -> Vec<u8> {
-	let mut s = s.to_vec();
-	if let Some(p) = s.iter().position(|&b| b == b'{') {
-		let rest = resolve(&s[p + 1..], rng);
-		s.truncate(p);
-		s.extend_from_slice(&rest);
-	}
-	let Some(q) = s.iter().position(|&b| b == b'}') else { return s };
-	let options = split(&s[..q]);
-	let pick = match options.len() {
+/// One option, picked at random, in place of the text from `from` up to the first `}`.
+fn pick(s: &mut Vec<u8>, from: usize, rng: &EngineRng) {
+	let Some(len) = memchr(b'}', &s[from..]) else { return };
+	let options = split(&s[from..from + len]);
+	let picked = match options.len() {
 		0 => Vec::new(),
 		1 => options[0].to_vec(),
 		n => options[rng.uniform_index(n as u64) as usize].to_vec(),
 	};
-	let mut out = pick;
-	out.extend_from_slice(&s[q + 1..]);
-	out
+	s.splice(from..=from + len, picked);
+}
+
+/// `0x505ba0`: resolve the choices in `s`, the last `{` first, as its recursion ends there.
+fn resolve(s: &[u8], rng: &EngineRng) -> Vec<u8> {
+	let mut s = s.to_vec();
+	let mut end = s.len();
+	while let Some(open) = memrchr(b'{', &s[..end]) {
+		s.remove(open);
+		pick(&mut s, open, rng);
+		end = open;
+	}
+	pick(&mut s, 0, rng);
+	s
 }
 
 /// A value as Squirrel's `tostring` prints it in the original (`0x58ac40`).
@@ -79,7 +85,7 @@ fn replace_all(s: &mut Vec<u8>, from: &[u8], to: &[u8]) {
 		return;
 	}
 	let mut pos = 0;
-	while let Some(i) = s[pos..].windows(from.len()).position(|w| w == from) {
+	while let Some(i) = memmem::find(&s[pos..], from) {
 		let at = pos + i;
 		s.splice(at..at + from.len(), to.iter().copied());
 		pos = at + to.len();
@@ -132,6 +138,29 @@ mod tests {
 		// Nested: the inner choice resolves into the outer one's options.
 		let nested = resolved("{xx | {yy | zz} q}");
 		assert!(["xx", "yy q", "zz q"].contains(&nested.as_str()), "{nested}");
+	}
+
+	/// The original's recursion as it is, copying the rest of the text for each `{`.
+	fn resolve_recursively(s: &[u8], rng: &EngineRng) -> Vec<u8> {
+		let mut s = s.to_vec();
+		if let Some(p) = s.iter().position(|&b| b == b'{') {
+			let rest = resolve_recursively(&s[p + 1..], rng);
+			s.truncate(p);
+			s.extend_from_slice(&rest);
+		}
+		pick(&mut s, 0, rng);
+		s
+	}
+
+	#[test]
+	fn any_braces_resolve_as_by_the_recursion() {
+		let parts = ["{", "}", " | ", "a", "bb", "{", "}", "|", " "];
+		let dice = EngineRng::seeded(7);
+		for seed in 0..3000 {
+			let text: String = (0..dice.uniform_index(24)).map(|_| parts[dice.uniform_index(9) as usize]).collect();
+			let ours = resolve(text.as_bytes(), &EngineRng::seeded(seed));
+			assert_eq!(ours, resolve_recursively(text.as_bytes(), &EngineRng::seeded(seed)), "{text}");
+		}
 	}
 
 	#[test]

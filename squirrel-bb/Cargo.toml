@@ -15,6 +15,8 @@ unicode-script = "0.5.8"
 # Portable maths: the scripts see the same float
 # results on every OS, where each system's libm may differ in the last bit.
 libm = "0.2.16"
+# Searches in long texts (`buildTextFromTemplate`).
+memchr = "2.8.1"
 
 [dev-dependencies]
 criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }

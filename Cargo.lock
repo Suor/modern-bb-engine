@@ -3309,6 +3309,7 @@ dependencies = [
  "criterion",
  "jiff",
  "libm",
+ "memchr",
  "squirrel",
  "unicode-script",
 ]
