@@ -7,7 +7,7 @@
 //! ```
 //!
 //! A hook whose code shows that ([`only_main_returns`]) is called for those returns alone:
-//! a native hook drops the other events. Any other hook is the VM's own business.
+//! the VM drops the other events at once. Any other hook is the VM's own business.
 
 use std::collections::HashMap;
 use std::ffi::{CStr, c_char};
@@ -30,7 +30,7 @@ impl SQVM {
 			let mut registry = SqTable::registry(vm);
 			if filtered {
 				registry.set(KEY_STR, hook.0.clone());
-				unsafe { squirrel_sys::sq_setnativedebughook(vm.as_ptr(), Some(on_event)) };
+				unsafe { squirrel_sys::sq_setnativereturnhook(vm.as_ptr(), Some(on_event), c"main".as_ptr()) };
 				return;
 			}
 			unsafe {
@@ -47,11 +47,8 @@ impl SQVM {
 	}
 }
 
-/// The native hook: calls the script's one as the VM would, for a `main`'s return.
+/// The native hook, for a `main`'s return: calls the script's one as the VM would.
 unsafe extern "C" fn on_event(v: HSQUIRRELVM, kind: SQInteger, source: *const c_char, line: SQInteger, name: *const c_char) {
-	if kind != SQInteger::from(b'r') || name.is_null() || unsafe { CStr::from_ptr(name) } != c"main" {
-		return;
-	}
 	unsafe {
 		let top = squirrel_sys::sq_gettop(v);
 		squirrel_sys::sq_pushregistrytable(v);
