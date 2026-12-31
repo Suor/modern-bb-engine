@@ -64,8 +64,12 @@ pub(super) fn forget(root: squirrel_sys::HSQUIRRELVM) {
 mod tests {
 	use super::*;
 
+	/// One VM of the process is interrupted at a time, so the tests take turns.
+	static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 	#[test]
 	fn an_interrupted_vm_raises_at_its_next_native_call() {
+		let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
 		let mut vm = SQVM::new(1024);
 		let calls = std::rc::Rc::new(std::cell::Cell::new(0));
 		{
@@ -105,6 +109,7 @@ mod tests {
 
 	#[test]
 	fn another_vm_keeps_running() {
+		let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
 		let mut a = SQVM::new(1024);
 		let mut b = SQVM::new(1024);
 		a.register("tick", || {});
