@@ -59,6 +59,15 @@ fn loose_files_in_the_data_folder_win_and_the_install_folders_are_ignored() {
 }
 
 #[test]
+fn a_loose_copy_of_a_mods_file_is_not_a_conflict() {
+	let mut game = Game::new("loose-same");
+	game.zip("mod_a.zip", &[("gfx/a.png", b"same", MID), ("gfx/b.png", b"mine", MID)])
+		.loose("data/gfx/a.png", b"same", 2021)
+		.loose("data/gfx/b.png", b"thei", 2021);
+	assert_eq!(messages(&game), ["\"loose files in data/\" overrides 1 file of \"mod_a.zip\": gfx/b.png"]);
+}
+
+#[test]
 fn a_mod_archive_loading_before_vanillas_is_reported_unused() {
 	let mut game = Game::new("early");
 	game.zip("aaa.zip", &[("gfx/a.png", b"mod", MID)]).zip("data_001.dat", &[("gfx/a.png", b"vanilla", MID)]);
