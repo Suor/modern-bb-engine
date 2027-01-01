@@ -73,6 +73,30 @@ jobs:
             libdbus-1-3 libcups2t64 libx11-6 libxcomposite1 libxdamage1 libxext6 libxfixes3 \
             libxrandr2 libgbm1 libexpat1 libxcb1 libxkbcommon0 libcairo2 libpango-1.0-0 libudev1
 
+      # The Squirrel VM by bbtales' profile of it, for less CPU. Clang is to be no older than the
+      # one that made the profile.
+      - name: The VM's profile (Linux x86_64)
+        if: matrix.target == 'x86_64-unknown-linux-gnu'
+        run: |
+          curl -sSfL https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/llvm.asc >/dev/null
+          echo "deb https://apt.llvm.org/noble/ llvm-toolchain-noble-23 main" | sudo tee /etc/apt/sources.list.d/llvm.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-23 lld-23
+          curl -sSfL -o "$RUNNER_TEMP/vm.profdata" https://raw.githubusercontent.com/Suor/bbtales/main/engine/vm.profdata
+          flags="-fprofile-use=$RUNNER_TEMP/vm.profdata -flto=thin -Wno-profile-instr-out-of-date"
+          # Build scripts too are linked by lld: they get crates compiled for it, but not the RUSTFLAGS.
+          # The name tells rustc how to call it
+          printf '#!/bin/sh\nexec clang-23 -fuse-ld=lld "$@"\n' > "$RUNNER_TEMP/clang"
+          chmod +x "$RUNNER_TEMP/clang"
+          cat >> "$GITHUB_ENV" <<END
+          CC=clang-23
+          CXX=clang++-23
+          CFLAGS=$flags
+          CXXFLAGS=$flags
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=$RUNNER_TEMP/clang
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS=-Clinker-plugin-lto
+          END
+
       - name: Cargo's downloads
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

@@ -336,7 +336,7 @@ def compiler_env(target, host_os, cache, env, args):
 		return env, f"cargo-xwin {windows_cross.CARGO_XWIN} ({pins}), clang-cl {output(['clang', '--version']).splitlines()[0]}"
 	if host_os != target_os:
 		fail(f"{target} builds on {target_os}")
-	cc = output(["cc", "--version"], env=env)
+	cc = output([env.get("CC", "cc"), "--version"], env=env)
 	return env, cc.splitlines()[0] if cc else "cc (version unknown)"
 
 
