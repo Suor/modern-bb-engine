@@ -535,8 +535,10 @@ const AUTOPLAY: &str = r#"
 				if (bro.rawin("kill")) delete bro.kill;
 			}
 			// Leave once, as a player clicks once (the screen stays up a while after).
+			// A loading screen still fading out can't be shown again, the battle would stay.
 			local results = st.m.TacticalCombatResultScreen;
-			if (!("__autoplayLeft" in st.m) && results != null && results.isVisible() && !results.isAnimating())
+			if (!("__autoplayLeft" in st.m) && results != null && results.isVisible() && !results.isAnimating()
+				&& !::LoadingScreen.isVisible() && !::LoadingScreen.isAnimating())
 			{
 				st.m.__autoplayLeft <- true;
 				::__lastCombatResult <- ::Tactical.Entities.getCombatResult();
