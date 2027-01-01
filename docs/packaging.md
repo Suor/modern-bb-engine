@@ -85,7 +85,7 @@ one per target (GitHub shows each asset's SHA-256 itself). Check it and publish 
 hand (Releases on GitHub).
 
 **Publishing tells players.** At start, `bb` asks GitHub for the latest release
-(`/repos/Enduriel/modern-bb-engine/releases/latest`, which never gives a draft or a
+(`/repos/Suor/modern-bb-engine/releases/latest`, which never gives a draft or a
 pre-release) and, if its tag is a newer version than its own, shows a notice on the main
 menu: both versions, the release notes (as text: Markdown's headings and list items are
 kept, no HTML), and "Open link", "Continue" (asked again next start) and "Ignore this

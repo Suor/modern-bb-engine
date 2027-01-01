@@ -20,7 +20,7 @@ pub mod version;
 use version::Version;
 
 /// GitHub's latest release of the engine: drafts and pre-releases are never "latest".
-pub const ENDPOINT: &str = "https://api.github.com/repos/Enduriel/modern-bb-engine/releases/latest";
+pub const ENDPOINT: &str = "https://api.github.com/repos/Suor/modern-bb-engine/releases/latest";
 
 /// For developers and tests only: another address to ask in place of [`ENDPOINT`] (a
 /// local server's).
@@ -96,7 +96,7 @@ mod tests {
 	fn release(tag: &str) -> Release {
 		Release {
 			tag: tag.into(),
-			html_url: format!("https://github.com/Enduriel/modern-bb-engine/releases/tag/{tag}"),
+			html_url: format!("https://github.com/Suor/modern-bb-engine/releases/tag/{tag}"),
 			notes: "## Changes\n- faster".into(),
 		}
 	}
@@ -110,7 +110,7 @@ mod tests {
 				version: "0.3.0".into(),
 				current: "0.2.0".into(),
 				notes: "## Changes\n- faster".into(),
-				link: "https://github.com/Enduriel/modern-bb-engine/releases/tag/v0.3.0".into(),
+				link: "https://github.com/Suor/modern-bb-engine/releases/tag/v0.3.0".into(),
 			}
 		);
 		let nexus = "https://nexusmods.com/battlebrothers/mods/42";

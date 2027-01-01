@@ -32,15 +32,15 @@ mod tests {
 	#[test]
 	fn reads_githubs_answer() {
 		// Trimmed from a real answer's shape.
-		let text = r###"{"url":"https://api.github.com/repos/Enduriel/modern-bb-engine/releases/1",
-			"html_url":"https://github.com/Enduriel/modern-bb-engine/releases/tag/v0.3.0",
+		let text = r###"{"url":"https://api.github.com/repos/Suor/modern-bb-engine/releases/1",
+			"html_url":"https://github.com/Suor/modern-bb-engine/releases/tag/v0.3.0",
 			"id":1,"tag_name":"v0.3.0","name":"0.3.0","draft":false,"prerelease":false,
 			"assets":[{"name":"bb-linux.zip"}],"body":"## Changes\r\n- <b>faster</b>"}"###;
 		assert_eq!(
 			parse(text),
 			Ok(Release {
 				tag: "v0.3.0".into(),
-				html_url: "https://github.com/Enduriel/modern-bb-engine/releases/tag/v0.3.0".into(),
+				html_url: "https://github.com/Suor/modern-bb-engine/releases/tag/v0.3.0".into(),
 				notes: "## Changes\r\n- <b>faster</b>".into(),
 			})
 		);

@@ -41,7 +41,7 @@ const NAME: &str = "the_update_notice_shows_on_the_main_menu";
 const ESCAPE: Key = Key::Escape;
 const ENTER: Key = Key::Return;
 const OTHER_KEY: Key = Key::A;
-const RELEASES: &str = "https://github.com/Enduriel/modern-bb-engine/releases/tag/";
+const RELEASES: &str = "https://github.com/Suor/modern-bb-engine/releases/tag/";
 
 fn ensure(condition: bool, what: impl std::fmt::Display) -> Result<(), String> {
 	if condition { Ok(()) } else { Err(what.to_string()) }
@@ -70,7 +70,7 @@ struct Server {
 impl Server {
 	fn start(tag: &str) -> Server {
 		let listener = TcpListener::bind("127.0.0.1:0").expect("a local port");
-		let url = format!("http://127.0.0.1:{}/repos/Enduriel/modern-bb-engine/releases/latest", listener.local_addr().unwrap().port());
+		let url = format!("http://127.0.0.1:{}/repos/Suor/modern-bb-engine/releases/latest", listener.local_addr().unwrap().port());
 		let answer = Arc::new(Mutex::new(release(tag)));
 		let served = Arc::new(AtomicUsize::new(0));
 		let (body, count) = (answer.clone(), served.clone());

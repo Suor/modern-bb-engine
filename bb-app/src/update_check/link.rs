@@ -9,7 +9,7 @@
 pub const NEXUS_PAGE: Option<&str> = None;
 
 /// Where the engine's releases are on GitHub: a release's `html_url` must be below it.
-const RELEASES: &str = "https://github.com/Enduriel/modern-bb-engine/releases/";
+const RELEASES: &str = "https://github.com/Suor/modern-bb-engine/releases/";
 
 /// A Nexus Mods page of a Battle Brothers mod, before its number.
 const NEXUS_MODS: &str = "nexusmods.com/battlebrothers/mods/";
@@ -44,7 +44,7 @@ pub fn release_page(url: &str) -> Option<String> {
 mod tests {
 	use super::*;
 
-	const RELEASE: &str = "https://github.com/Enduriel/modern-bb-engine/releases/tag/v0.3.0";
+	const RELEASE: &str = "https://github.com/Suor/modern-bb-engine/releases/tag/v0.3.0";
 
 	#[test]
 	fn nexus_pages_are_read_strictly() {
@@ -89,13 +89,13 @@ mod tests {
 		assert_eq!(choose(None, RELEASE).as_deref(), Some(RELEASE));
 		assert_eq!(choose(Some("https://example.com/"), RELEASE).as_deref(), Some(RELEASE), "an unusable page isn't used");
 		for url in [
-			"https://github.com/Enduriel/modern-bb-engine/releases/",
+			"https://github.com/Suor/modern-bb-engine/releases/",
 			"https://github.com/Enduriel/other/releases/tag/v1.0.0",
-			"http://github.com/Enduriel/modern-bb-engine/releases/tag/v1.0.0",
-			"https://github.com/Enduriel/modern-bb-engine/releases/tag/v1.0.0?x=1",
-			"https://github.com/Enduriel/modern-bb-engine/releases/../../evil",
-			"https://github.com/Enduriel/modern-bb-engine/releases/tag/v1.0.0 x",
-			"https://github.com.evil.com/Enduriel/modern-bb-engine/releases/tag/v1",
+			"http://github.com/Suor/modern-bb-engine/releases/tag/v1.0.0",
+			"https://github.com/Suor/modern-bb-engine/releases/tag/v1.0.0?x=1",
+			"https://github.com/Suor/modern-bb-engine/releases/../../evil",
+			"https://github.com/Suor/modern-bb-engine/releases/tag/v1.0.0 x",
+			"https://github.com.evil.com/Suor/modern-bb-engine/releases/tag/v1",
 			"javascript:alert(1)",
 			"",
 		] {
