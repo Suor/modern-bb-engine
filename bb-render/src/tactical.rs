@@ -723,10 +723,15 @@ pub fn tactical_quads<'a>(scene: &'a TacticalScene, sprites: &'a SpriteRegistry,
 	// The marks on the tiles map objects stand on (`HighlightBlockedTiles`): sprites in
 	// the effects layer, made at the battle's setup before anything else there (so over
 	// the map, its highlights, footsteps and trees), sharp, desaturated while the
-	// player can't see their tile, and without the battle's light (`0x4cfe9b`,
-	// `0x4b94bf`; `0x4cfedd` sets their `IgnoreAmbientColor` bit).
+	// player can't see their tile, not drawn till it's discovered, and without the
+	// battle's light (`0x4cfe9b`, `0x4b94bf`; `0x4cfedd` sets their `IgnoreAmbientColor`
+	// bit).
 	for mark in &scene.blocked_tiles {
-		let seen = mark.tile.and_then(|t| scene.tiles.get(t)).is_none_or(|t| t.visible);
+		let tile = mark.tile.and_then(|t| scene.tiles.get(t));
+		if tile.is_some_and(|t| !t.discovered) {
+			continue;
+		}
+		let seen = tile.is_none_or(|t| t.visible);
 		let saturation = if seen { 1.0 } else { FOGGED_SATURATION };
 		let [a, r, g, b_] = mark.color.to_be_bytes();
 		let look = Look {
@@ -1223,12 +1228,16 @@ mod tests {
 			color: 0xa8ff_ffff,
 			tile: Some(tile),
 		};
+		let undiscovered = SceneTacticalTile {
+			discovered: false,
+			..tile(2, false)
+		};
 		let scene = TacticalScene {
-			width: 2,
+			width: 3,
 			height: 1,
-			tiles: vec![tile(0, false), tile(1, true)],
+			tiles: vec![tile(0, false), tile(1, true), undiscovered],
 			entities: vec![entity(1, 0, "rock", true, false), entity(2, 1, "unit", false, true)],
-			blocked_tiles: vec![mark(0), mark(1)],
+			blocked_tiles: vec![mark(0), mark(1), mark(2)],
 			..TacticalScene::default()
 		};
 		let quads = quads_of(&scene);
@@ -1236,7 +1245,7 @@ mod tests {
 		let marks: Vec<usize> = (0..quads.len()).filter(|&i| names[i] == "mark").collect();
 		let rock = names.iter().position(|&n| n == "rock").expect("the rock");
 		let flying = names.iter().position(|&n| n == "unit").expect("the flying unit");
-		assert_eq!(marks.len(), 2, "{names:?}");
+		assert_eq!(marks.len(), 2, "none on the undiscovered tile: {names:?}");
 		assert!(marks.iter().all(|&m| rock < m && m < flying), "over the map, under a unit in the air: {names:?}");
 		for &m in &marks {
 			let seen = quads[m].corners[0][0] > 60.0;
